@@ -20,7 +20,7 @@ class ResourceListWidget(QWidget):
         layout.setContentsMargins(5, 5, 5, 5)
         
         # --- 大屏控制 (Visual) ---
-        visual_group = QGroupBox("大屏显示素材")
+        visual_group = QGroupBox("演示素材")
         visual_group.setStyleSheet("font-weight: bold; font-size: 14px; border: 1px solid gray; margin-top: 10px;")
         visual_layout = QVBoxLayout(visual_group)
         visual_layout.setContentsMargins(5, 15, 5, 5) # Top margin for title

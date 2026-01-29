@@ -73,6 +73,13 @@ class ControlWindow(QMainWindow):
             self.display_window.show()
 
 def main():
+    # Windows 任务栏图标修复
+    import ctypes
+    import os
+    if os.name == 'nt':
+        myappid = 'evision.large_screen_control.version.1.0' 
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(myappid)
+
     app = QApplication(sys.argv)
     app.setApplicationName("亿视播控系统")
     
