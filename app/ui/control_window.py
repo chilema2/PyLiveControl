@@ -1,0 +1,680 @@
+from PyQt6.QtWidgets import (
+    QWidget, QVBoxLayout, QHBoxLayout, QListWidget, QListWidgetItem, 
+    QPushButton, QLabel, QSplitter, QFrame, QFileDialog, QGroupBox,
+    QTreeWidget, QTreeWidgetItem, QStackedWidget, QSlider, QSpinBox
+)
+from PyQt6.QtCore import Qt, pyqtSignal, QSize, QUrl
+from PyQt6.QtGui import QIcon, QColor, QPixmap, QImage
+from PyQt6.QtMultimedia import QMediaPlayer, QAudioOutput
+from PyQt6.QtMultimediaWidgets import QVideoWidget
+from core.app_state import app_state
+from utils.ppt_helper import get_ppt_thumbnail
+import os
+
+class ResourceListWidget(QWidget):
+    sig_resource_selected = pyqtSignal(str, str) # path, type
+
+    def __init__(self):
+        super().__init__()
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(5, 5, 5, 5)
+        
+        # --- 大屏控制 (Visual) ---
+        visual_group = QGroupBox("大屏显示素材")
+        visual_group.setStyleSheet("font-weight: bold; font-size: 14px; border: 1px solid gray; margin-top: 10px;")
+        visual_layout = QVBoxLayout(visual_group)
+        visual_layout.setContentsMargins(5, 15, 5, 5) # Top margin for title
+        
+        btn_visual_folder = QPushButton("📁 打开文件夹")
+        btn_visual_folder.setStyleSheet("font-weight: normal; font-size: 12px;")
+        btn_visual_folder.clicked.connect(lambda: self.add_folder('visual'))
+        visual_layout.addWidget(btn_visual_folder)
+        
+        self.tree_visual = QTreeWidget()
+        self.tree_visual.setHeaderHidden(True)
+        self.tree_visual.setStyleSheet("border: none;")
+        self.tree_visual.itemClicked.connect(self.on_item_clicked)
+        visual_layout.addWidget(self.tree_visual)
+        
+        layout.addWidget(visual_group, 1) # Stretch 1
+        
+        # --- 音频素材 (Audio) ---
+        audio_group = QGroupBox("音频素材")
+        audio_group.setStyleSheet("font-weight: bold; font-size: 14px; border: 1px solid gray; margin-top: 10px;")
+        audio_layout = QVBoxLayout(audio_group)
+        audio_layout.setContentsMargins(5, 15, 5, 5)
+        
+        btn_audio_folder = QPushButton("📁 打开文件夹")
+        btn_audio_folder.setStyleSheet("font-weight: normal; font-size: 12px;")
+        btn_audio_folder.clicked.connect(lambda: self.add_folder('audio'))
+        audio_layout.addWidget(btn_audio_folder)
+        
+        self.tree_audio = QTreeWidget()
+        self.tree_audio.setHeaderHidden(True)
+        self.tree_audio.setStyleSheet("border: none;")
+        self.tree_audio.itemClicked.connect(self.on_item_clicked)
+        audio_layout.addWidget(self.tree_audio)
+        
+        layout.addWidget(audio_group, 1) # Stretch 1
+        
+        # 提示
+        hint = QLabel("大屏支持: MP4, PDF, PPTX | 音频支持: MP3, WAV")
+        hint.setStyleSheet("color: gray; font-size: 10px;")
+        layout.addWidget(hint)
+        
+    def add_folder(self, category):
+        folder = QFileDialog.getExistingDirectory(self, f"选择{category}文件夹")
+        if folder:
+            tree = self.tree_visual if category == 'visual' else self.tree_audio
+            # 清空旧内容（如果需要每次覆盖）或者追加？通常“打开”可能是追加或覆盖
+            # 用户习惯可能不同，这里假设是追加到根节点
+            self.process_folder(folder, tree.invisibleRootItem(), category)
+
+    def process_folder(self, folder_path, parent_item, category):
+        folder_name = os.path.basename(folder_path)
+        # 创建文件夹节点
+        folder_item = QTreeWidgetItem(parent_item)
+        folder_item.setText(0, f"📁 {folder_name}")
+        folder_item.setData(0, Qt.ItemDataRole.UserRole, folder_path)
+        folder_item.setData(0, Qt.ItemDataRole.UserRole + 1, "folder")
+        folder_item.setExpanded(True)
+        
+        # 遍历文件夹
+        try:
+            entries = os.listdir(folder_path)
+            # 排序：文件夹在前，文件在后
+            entries.sort(key=lambda x: (not os.path.isdir(os.path.join(folder_path, x)), x.lower()))
+            
+            has_valid_content = False
+            for entry in entries:
+                full_path = os.path.join(folder_path, entry)
+                if os.path.isdir(full_path):
+                    # 递归处理子文件夹
+                    if self.process_folder(full_path, folder_item, category):
+                        has_valid_content = True
+                else:
+                    # 处理文件
+                    if self.is_valid_file(full_path, category):
+                        self.add_file_item(full_path, folder_item, category)
+                        has_valid_content = True
+            
+            return has_valid_content
+        except Exception as e:
+            print(f"Error reading folder {folder_path}: {e}")
+            return False
+
+    def is_valid_file(self, path, category):
+        ext = os.path.splitext(path)[1].lower()
+        if category == 'visual':
+            return ext in ['.mp4', '.webm', '.pdf', '.ppt', '.pptx', '.png', '.jpg', '.jpeg']
+        elif category == 'audio':
+            return ext in ['.mp3', '.wav', '.ogg', '.flac']
+        return False
+
+    def add_file_item(self, path, parent_item, category):
+        name = os.path.basename(path)
+        ext = os.path.splitext(name)[1].lower()
+        
+        type_str = "UNKNOWN"
+        icon_text = "📄"
+        
+        if category == 'visual':
+            if ext in ['.mp4', '.webm']:
+                type_str = "video"
+                icon_text = "🎥"
+            elif ext == '.pdf':
+                type_str = "pdf"
+                icon_text = "📑"
+            elif ext in ['.ppt', '.pptx']:
+                type_str = "ppt"
+                icon_text = "📊"
+            elif ext in ['.png', '.jpg', '.jpeg']:
+                type_str = "image"
+                icon_text = "🖼️"
+        elif category == 'audio':
+            type_str = "audio"
+            icon_text = "🎵"
+            
+        item = QTreeWidgetItem(parent_item)
+        item.setText(0, f"{icon_text}  {name}")
+        item.setData(0, Qt.ItemDataRole.UserRole, path)
+        item.setData(0, Qt.ItemDataRole.UserRole + 1, type_str)
+        return item
+        
+    def on_item_clicked(self, item, column):
+        path = item.data(0, Qt.ItemDataRole.UserRole)
+        res_type = item.data(0, Qt.ItemDataRole.UserRole + 1)
+        
+        # 如果是文件夹，不触发预览，但可以切换展开状态（默认双击才会切换，单击不做操作）
+        if res_type == "folder":
+            return
+
+        if not path or not res_type:
+            return
+            
+        # 更新全局状态
+        app_state.current_preview_path = path
+        app_state.current_preview_type = res_type
+        
+        self.sig_resource_selected.emit(path, res_type)
+
+class PreviewMonitor(QFrame):
+    def __init__(self, title, color):
+        super().__init__()
+        self.setFrameShape(QFrame.Shape.Box)
+        self.setLineWidth(2)
+        self.setStyleSheet(f"border: 2px solid {color}; background-color: black;")
+        
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        
+        # 标签
+        self.label_tag = QLabel(title)
+        self.label_tag.setStyleSheet(f"background-color: {color}; color: white; padding: 2px 5px; font-weight: bold;")
+        self.label_tag.setFixedHeight(20)
+        self.label_tag.setFixedWidth(80)
+        
+        # 内容容器 (使用 StackedWidget 支持多类型)
+        self.stack = QStackedWidget()
+        
+        # Index 0: 静态内容 (图片/文本/PDF预览)
+        self.content_area = QLabel("NO SIGNAL")
+        self.content_area.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.content_area.setStyleSheet("color: gray; border: none;")
+        self.content_area.setScaledContents(False) 
+        self.stack.addWidget(self.content_area)
+        
+        # Index 1: 视频内容
+        self.video_widget = QVideoWidget()
+        self.video_widget.setStyleSheet("background-color: black;")
+        self.stack.addWidget(self.video_widget)
+        
+        # 播放器
+        self.media_player = QMediaPlayer()
+        self.media_player.setVideoOutput(self.video_widget)
+        self.audio_output = QAudioOutput()
+        self.media_player.setAudioOutput(self.audio_output)
+        self.audio_output.setVolume(0) # 监视器默认静音
+        
+        layout.addWidget(self.label_tag, 0, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
+        layout.addWidget(self.stack, 1)
+        
+    def update_content(self, path, res_type, page_index=0, auto_play=False):
+        # 先停止视频
+        self.media_player.stop()
+        
+        if not path:
+            self.stack.setCurrentIndex(0)
+            self.content_area.setText("NO SIGNAL")
+            self.content_area.setPixmap(QPixmap()) # 清除图片
+            return
+            
+        # 尝试显示预览
+        try:
+            import fitz
+            
+            if res_type == 'video':
+                self.stack.setCurrentIndex(1)
+                self.media_player.setSource(QUrl.fromLocalFile(path))
+                
+                if auto_play:
+                    self.media_player.setLoops(QMediaPlayer.Loops.Infinite) # PGM 循环播放？通常直播不循环，但这里是为了保持显示
+                    # 实际上 PGM 应该只播放一次然后结束，但为了监视效果，这里先保持默认行为
+                    # 或者跟随大屏？这里先设为播放
+                    self.media_player.play()
+                else:
+                    # PVW 模式：加载但不播放，或者播放一帧暂停
+                    self.media_player.play()
+                    self.media_player.pause()
+                    self.media_player.setPosition(0)
+                
+            elif res_type == 'pdf':
+                self.stack.setCurrentIndex(0)
+                doc = fitz.open(path)
+                # 边界检查
+                if page_index < 0: page_index = 0
+                if page_index >= len(doc): page_index = len(doc) - 1
+                
+                page = doc.load_page(page_index)
+                pix = page.get_pixmap(matrix=fitz.Matrix(0.5, 0.5)) # 缩小预览
+                img = QImage(pix.samples, pix.width, pix.height, pix.stride, QImage.Format.Format_RGB888)
+                pixmap = QPixmap.fromImage(img)
+                self.content_area.setPixmap(pixmap.scaled(
+                    self.content_area.size(), 
+                    Qt.AspectRatioMode.KeepAspectRatio, 
+                    Qt.TransformationMode.SmoothTransformation
+                ))
+                doc.close()
+            
+            elif res_type == 'image':
+                self.stack.setCurrentIndex(0)
+                pixmap = QPixmap(path)
+                self.content_area.setPixmap(pixmap.scaled(
+                    self.content_area.size(), 
+                    Qt.AspectRatioMode.KeepAspectRatio, 
+                    Qt.TransformationMode.SmoothTransformation
+                ))
+                self.content_area.setText("")
+
+            elif res_type == 'ppt':
+                 self.stack.setCurrentIndex(0)
+                 self.content_area.setText("Loading Preview...")
+                 
+                 # 尝试获取PPT首页预览图
+                 thumb_path = get_ppt_thumbnail(path)
+                 if thumb_path and os.path.exists(thumb_path):
+                     pixmap = QPixmap(thumb_path)
+                     self.content_area.setPixmap(pixmap.scaled(
+                        self.content_area.size(), 
+                        Qt.AspectRatioMode.KeepAspectRatio, 
+                        Qt.TransformationMode.SmoothTransformation
+                     ))
+                     self.content_area.setText("")
+                 else:
+                     self.content_area.setText(f"📊 PPT READY\n{os.path.basename(path)}")
+                     self.content_area.setStyleSheet("color: white; font-size: 14px;")
+                     self.content_area.setPixmap(QPixmap())
+                 
+        except Exception as e:
+            print(f"Preview Error: {e}")
+            self.stack.setCurrentIndex(0)
+            self.content_area.setText(f"Loaded: {os.path.basename(path)}\nType: {res_type}\nError: {str(e)}")
+
+class ControlPanel(QWidget):
+    sig_take = pyqtSignal(str, str) # path, type
+    
+    # 新增控制信号
+    sig_black_screen = pyqtSignal() # 黑屏信号
+    sig_video_play = pyqtSignal()   # 播放/暂停
+    sig_video_replay = pyqtSignal() # 重新播放
+    sig_video_vol = pyqtSignal(int) # 音量控制
+    sig_pdf_prev = pyqtSignal()
+    sig_pdf_next = pyqtSignal()
+    sig_pdf_goto = pyqtSignal(int)
+    sig_ppt_prev = pyqtSignal()
+    sig_ppt_next = pyqtSignal()
+
+    def __init__(self):
+        super().__init__()
+        layout = QHBoxLayout(self)
+        
+        # 左侧：资源库
+        self.resource_list = ResourceListWidget()
+        self.resource_list.sig_resource_selected.connect(self.on_resource_selected)
+        layout.addWidget(self.resource_list, 1)
+        
+        # 中间：监视器与 TAKE
+        center_layout = QVBoxLayout()
+        
+        # PVW
+        self.pvw = PreviewMonitor("PVW (预监)", "green")
+        center_layout.addWidget(self.pvw, 4)
+        
+        # TAKE 栏
+        take_bar = QHBoxLayout()
+        self.btn_take = QPushButton("TAKE (推送)")
+        self.btn_take.setFixedHeight(50)
+        self.btn_take.clicked.connect(self.on_take)
+        self.btn_take.setStyleSheet("""
+            QPushButton {
+                background-color: #d32f2f; 
+                color: white; 
+                font-size: 18px; 
+                font-weight: bold;
+                border-radius: 5px;
+            }
+            QPushButton:hover { background-color: #b71c1c; }
+            QPushButton:pressed { background-color: #f44336; }
+        """)
+        take_bar.addStretch()
+        take_bar.addWidget(self.btn_take, 2)
+        take_bar.addStretch()
+        center_layout.addLayout(take_bar, 1)
+        
+        # PGM
+        self.pgm = PreviewMonitor("PGM (直播)", "red")
+        center_layout.addWidget(self.pgm, 4)
+        
+        layout.addLayout(center_layout, 2)
+        
+        # 右侧：控制区
+        right_panel = QGroupBox("播放控制")
+        right_panel.setStyleSheet("""
+            QGroupBox {
+                font-weight: bold;
+                border: 1px solid gray;
+                border-radius: 5px;
+                margin-top: 10px;
+            }
+            QGroupBox::title {
+                subcontrol-origin: margin;
+                left: 10px;
+                padding: 0 3px;
+            }
+        """)
+        self.right_layout = QVBoxLayout(right_panel)
+        self.right_layout.setSpacing(15) # 增加控件间距
+        
+        # 视频控制组
+        self.video_controls = QWidget()
+        v_layout = QVBoxLayout(self.video_controls)
+        v_layout.setContentsMargins(0, 0, 0, 0)
+        
+        self.btn_play = QPushButton("▶ 播放 / ⏸ 暂停")
+        self.btn_play.setMinimumHeight(40)
+        self.btn_play.clicked.connect(self.on_play_clicked)
+        
+        self.btn_replay = QPushButton("🔄 重新播放")
+        self.btn_replay.setMinimumHeight(40)
+        self.btn_replay.clicked.connect(self.on_replay_clicked)
+        
+        v_layout.addWidget(self.btn_play)
+        v_layout.addWidget(self.btn_replay)
+        
+        # 视频音量控制
+        video_vol_layout = QHBoxLayout()
+        video_vol_layout.addWidget(QLabel("音量:"))
+        self.slider_video_vol = QSlider(Qt.Orientation.Horizontal)
+        self.slider_video_vol.setRange(0, 100)
+        self.slider_video_vol.setValue(100) # 默认满音量
+        self.slider_video_vol.valueChanged.connect(self.on_video_vol)
+        video_vol_layout.addWidget(self.slider_video_vol)
+        v_layout.addLayout(video_vol_layout)
+        
+        # PDF 控制组
+        self.pdf_controls = QWidget()
+        p_layout = QVBoxLayout(self.pdf_controls)
+        p_layout.setContentsMargins(0, 0, 0, 0)
+        p_layout.setSpacing(10)
+        
+        # 上一页/下一页
+        row1 = QHBoxLayout()
+        row1.setSpacing(10)
+        self.btn_prev = QPushButton("◀ 上一页")
+        self.btn_prev.setMinimumHeight(45)
+        self.btn_prev.setStyleSheet("font-size: 14px;")
+        self.btn_prev.clicked.connect(self.on_pdf_prev)
+        
+        self.btn_next = QPushButton("下一页 ▶")
+        self.btn_next.setMinimumHeight(45)
+        self.btn_next.setStyleSheet("font-size: 14px;")
+        self.btn_next.clicked.connect(self.on_pdf_next)
+        
+        row1.addWidget(self.btn_prev)
+        row1.addWidget(self.btn_next)
+        
+        # 跳转
+        row2 = QHBoxLayout()
+        from PyQt6.QtWidgets import QSpinBox
+        self.spin_page = QSpinBox()
+        self.spin_page.setMinimumHeight(35)
+        self.spin_page.setMinimum(1)
+        self.spin_page.setMaximum(9999)
+        self.spin_page.setStyleSheet("font-size: 14px;")
+        
+        self.btn_goto = QPushButton("跳转")
+        self.btn_goto.setMinimumHeight(35)
+        self.btn_goto.clicked.connect(self.on_pdf_goto)
+        
+        row2.addWidget(QLabel("页码:"))
+        row2.addWidget(self.spin_page)
+        row2.addWidget(self.btn_goto)
+        
+        p_layout.addLayout(row1)
+        p_layout.addLayout(row2)
+        self.pdf_controls.hide() # 默认隐藏
+        
+        # PPT 控制组
+        self.ppt_controls = QWidget()
+        ppt_layout = QVBoxLayout(self.ppt_controls)
+        ppt_layout.setContentsMargins(0, 0, 0, 0)
+        ppt_layout.setSpacing(10)
+        
+        ppt_row = QHBoxLayout()
+        ppt_row.setSpacing(10)
+        
+        self.btn_ppt_prev = QPushButton("◀ 上一页")
+        self.btn_ppt_prev.setMinimumHeight(45)
+        self.btn_ppt_prev.setStyleSheet("font-size: 14px;")
+        self.btn_ppt_prev.clicked.connect(self.on_ppt_prev)
+        
+        self.btn_ppt_next = QPushButton("下一页 ▶")
+        self.btn_ppt_next.setMinimumHeight(45)
+        self.btn_ppt_next.setStyleSheet("font-size: 14px;")
+        self.btn_ppt_next.clicked.connect(self.on_ppt_next)
+        
+        ppt_row.addWidget(self.btn_ppt_prev)
+        ppt_row.addWidget(self.btn_ppt_next)
+        
+        ppt_layout.addLayout(ppt_row)
+        self.ppt_controls.hide()
+
+        # 音频控制组
+        self.audio_controls = QWidget()
+        audio_layout = QVBoxLayout(self.audio_controls)
+        audio_layout.setContentsMargins(0, 0, 0, 0)
+        audio_layout.setSpacing(10)
+
+        # 音频文件名
+        self.lbl_audio_name = QLabel("未选择音频")
+        self.lbl_audio_name.setWordWrap(True)
+        self.lbl_audio_name.setStyleSheet("color: #ecf0f1; font-size: 14px; font-weight: bold;")
+        audio_layout.addWidget(self.lbl_audio_name)
+
+        # 播放/暂停
+        self.btn_audio_play = QPushButton("▶ 播放")
+        self.btn_audio_play.setMinimumHeight(45)
+        self.btn_audio_play.clicked.connect(self.on_audio_play)
+        audio_layout.addWidget(self.btn_audio_play)
+
+        # 音量控制
+        vol_layout = QHBoxLayout()
+        vol_layout.addWidget(QLabel("音量:"))
+        self.slider_audio_vol = QSlider(Qt.Orientation.Horizontal)
+        self.slider_audio_vol.setRange(0, 100)
+        self.slider_audio_vol.setValue(50)
+        self.slider_audio_vol.valueChanged.connect(self.on_audio_vol)
+        vol_layout.addWidget(self.slider_audio_vol)
+        audio_layout.addLayout(vol_layout)
+        
+        self.audio_controls.hide()
+
+        # 独立音频播放器 (Control Panel Only)
+        self.audio_player = QMediaPlayer()
+        self.audio_output = QAudioOutput()
+        self.audio_player.setAudioOutput(self.audio_output)
+        self.audio_output.setVolume(0.5)
+
+        # 通用控制 (Blackout) - 放在最上方或显眼位置，这里调整到布局中
+        self.btn_black = QPushButton("⛔ BLACKOUT (黑屏/背景)")
+        self.btn_black.setMinimumHeight(50)
+        self.btn_black.setStyleSheet("""
+            QPushButton {
+                background-color: #212121; 
+                color: #ff5252; 
+                font-weight: bold; 
+                font-size: 14px;
+                border: 2px solid #ff5252;
+                border-radius: 5px;
+            }
+            QPushButton:hover { background-color: #330000; }
+            QPushButton:pressed { background-color: #ff5252; color: white; }
+        """)
+        self.btn_black.clicked.connect(self.on_black_screen)
+
+        # 添加到布局 (调整顺序：Blackout -> Controls -> Stretch)
+        self.right_layout.addWidget(self.btn_black)
+        self.right_layout.addWidget(self.video_controls)
+        self.right_layout.addWidget(self.pdf_controls)
+        self.right_layout.addWidget(self.ppt_controls)
+        self.right_layout.addWidget(self.audio_controls)
+        self.right_layout.addStretch()
+        
+        layout.addWidget(right_panel, 1)
+
+    def on_ppt_prev(self):
+        self.sig_ppt_prev.emit()
+
+    def on_ppt_next(self):
+        self.sig_ppt_next.emit()
+
+    def on_pdf_prev(self):
+        if app_state.current_program_type == 'pdf':
+            app_state.current_program_page = max(0, app_state.current_program_page - 1)
+            # 更新 PGM
+            self.pgm.update_content(app_state.current_program_path, 'pdf', app_state.current_program_page)
+            # 更新 SpinBox
+            self.spin_page.setValue(app_state.current_program_page + 1)
+            # 发送信号
+            self.sig_pdf_prev.emit()
+
+    def on_pdf_next(self):
+        if app_state.current_program_type == 'pdf':
+            app_state.current_program_page += 1
+            # 更新 PGM (注意：这里无法精确知道 PDF 总页数，除非预先加载 doc，但 update_content 内部有边界检查)
+            # 为了更好的体验，最好是在 update_content 返回实际页码，或者这里先乐观更新
+            self.pgm.update_content(app_state.current_program_path, 'pdf', app_state.current_program_page)
+            # 更新 SpinBox
+            self.spin_page.setValue(app_state.current_program_page + 1)
+            # 发送信号
+            self.sig_pdf_next.emit()
+
+    def on_pdf_goto(self):
+        page_num = self.spin_page.value()
+        if app_state.current_program_type == 'pdf':
+            app_state.current_program_page = page_num - 1
+            self.pgm.update_content(app_state.current_program_path, 'pdf', app_state.current_program_page)
+            self.sig_pdf_goto.emit(page_num)
+
+    def on_resource_selected(self, path, res_type):
+        if res_type == 'audio':
+            # 音频模式：不更新 PVW，只更新控制面板
+            self.video_controls.hide()
+            self.pdf_controls.hide()
+            self.ppt_controls.hide()
+            self.btn_black.hide() # 隐藏黑屏按钮
+            self.audio_controls.show()
+            
+            # 加载音频
+            self.lbl_audio_name.setText(os.path.basename(path))
+            self.audio_player.setSource(QUrl.fromLocalFile(path))
+            self.btn_audio_play.setText("▶ 播放")
+            
+        else:
+            # 视觉模式：正常更新 PVW
+            self.audio_controls.hide()
+            self.audio_player.stop() # 停止音频
+            self.btn_black.show() # 显示黑屏按钮
+            
+            self.pvw.update_content(path, res_type, auto_play=False)
+            
+            # 显示/隐藏对应的控制面板
+            if res_type == 'video':
+                self.video_controls.show()
+                self.pdf_controls.hide()
+                self.ppt_controls.hide()
+            elif res_type == 'pdf':
+                self.video_controls.hide()
+                self.pdf_controls.show()
+                self.ppt_controls.hide()
+                self.spin_page.setValue(1)
+            elif res_type == 'ppt':
+                self.video_controls.hide()
+                self.pdf_controls.hide()
+                self.ppt_controls.show()
+            else:
+                self.video_controls.hide()
+                self.pdf_controls.hide()
+                self.ppt_controls.hide()
+
+    def on_take(self):
+        # 获取当前预览的资源
+        path = app_state.current_preview_path
+        res_type = app_state.current_preview_type
+        
+        # 音频不需要 TAKE，也不需要推送到 PGM
+        if res_type == 'audio':
+            return
+        
+        if path and res_type:
+            # 发送信号
+            self.sig_take.emit(path, res_type)
+            
+            # 更新 PGM 状态
+            app_state.current_program_path = app_state.current_preview_path
+            app_state.current_program_type = app_state.current_preview_type
+            
+            # 如果是 PDF，重置页码
+            if app_state.current_program_type == 'pdf':
+                app_state.current_program_page = 0
+                self.spin_page.setValue(1)
+            
+            # 更新 PGM UI (自动播放 -> False)
+            self.pgm.update_content(app_state.current_program_path, app_state.current_program_type, app_state.current_program_page, auto_play=False)
+            
+            # 切换控制面板
+            if res_type == 'video':
+                self.video_controls.show()
+                self.pdf_controls.hide()
+                self.ppt_controls.hide()
+            elif res_type == 'pdf':
+                self.video_controls.hide()
+                self.pdf_controls.show()
+                self.ppt_controls.hide()
+            elif res_type == 'ppt':
+                self.video_controls.hide()
+                self.pdf_controls.hide()
+                self.ppt_controls.show()
+            else:
+                self.video_controls.hide()
+                self.pdf_controls.hide()
+                self.ppt_controls.hide()
+
+    def on_play_clicked(self):
+        self.sig_video_play.emit()
+        # 同步 PGM 播放状态
+        if self.pgm.media_player.playbackState() == QMediaPlayer.PlaybackState.PlayingState:
+            self.pgm.media_player.pause()
+        else:
+            self.pgm.media_player.play()
+
+    def on_replay_clicked(self):
+        self.sig_video_replay.emit()
+        # 同步 PGM 重播
+        self.pgm.media_player.setPosition(0)
+        self.pgm.media_player.play()
+        self.pgm.stack.setCurrentIndex(1) # 确保显示视频层
+
+    def on_video_vol(self, value):
+        # 同时调整 PGM 和 发送信号给 DisplayWindow
+        # value is 0-100, setVolume expects 0.0-1.0
+        self.pgm.audio_output.setVolume(value / 100.0)
+        self.sig_video_vol.emit(value)
+
+    def on_black_screen(self):
+        # 更新 PGM 为背景图或黑屏
+        if app_state.default_background_path:
+            self.pgm.update_content(app_state.default_background_path, 'image')
+        else:
+            self.pgm.update_content(None, None)
+        self.sig_black_screen.emit()
+
+    def on_audio_play(self):
+        if self.audio_player.playbackState() == QMediaPlayer.PlaybackState.PlayingState:
+            self.audio_player.pause()
+            self.btn_audio_play.setText("▶ 播放")
+        else:
+            self.audio_player.play()
+            self.btn_audio_play.setText("⏸ 暂停")
+
+    def on_audio_vol(self, value):
+        # value is 0-100, setVolume expects 0.0-1.0
+        self.audio_output.setVolume(value / 100.0)
+
+    def on_media_finished(self):
+        """当副屏视频播放结束时，同步更新 PGM 为背景图"""
+        if app_state.default_background_path:
+            self.pgm.update_content(app_state.default_background_path, 'image')
+        else:
+            self.pgm.update_content(None, None)
+

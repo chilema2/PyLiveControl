@@ -1,0 +1,129 @@
+import sys
+from PyQt6.QtWidgets import QApplication, QMainWindow, QWidget, QVBoxLayout, QLabel
+from PyQt6.QtCore import Qt
+from PyQt6.QtGui import QScreen
+from ui.control_window import ControlPanel
+from ui.display_window import DisplayWindow
+from utils.ppt_helper import ppt_controller
+
+class ControlWindow(QMainWindow):
+    def __init__(self, display_window: DisplayWindow):
+        super().__init__()
+        self.display_window = display_window
+        self.setWindowTitle("Live Screen - Control Panel")
+        self.resize(1280, 720)
+        
+        # 加载控制面板 UI
+        self.panel = ControlPanel()
+        self.setCentralWidget(self.panel)
+        
+        # 连接信号
+        self.panel.sig_take.connect(self.on_take)
+        
+        # 连接 PDF 控制信号
+        self.panel.sig_pdf_prev.connect(self.display_window.prev_pdf_page)
+        self.panel.sig_pdf_next.connect(self.display_window.next_pdf_page)
+        self.panel.sig_pdf_goto.connect(self.display_window.goto_pdf_page)
+        
+        # 连接 PPT 控制信号
+        self.panel.sig_ppt_prev.connect(self.display_window.prev_ppt_slide)
+        self.panel.sig_ppt_next.connect(self.display_window.next_ppt_slide)
+        
+        # 连接黑屏/背景信号
+        self.panel.sig_black_screen.connect(self.display_window.stop_all)
+        
+        # 连接视频控制信号
+        self.panel.sig_video_play.connect(self.display_window.toggle_video)
+        self.panel.sig_video_replay.connect(self.display_window.replay_video)
+        self.panel.sig_video_vol.connect(self.display_window.set_volume)
+        
+        # Connect Display Window signals
+        self.display_window.sig_media_finished.connect(self.panel.on_media_finished)
+        
+        # 自动检测屏幕
+        self.detect_screens()
+        
+    def on_take(self, path, res_type):
+        print(f"TAKE: {path} ({res_type})")
+        if res_type == 'video':
+            self.display_window.play_video(path)
+        elif res_type == 'pdf':
+            self.display_window.show_pdf(path)
+        elif res_type == 'ppt':
+            # 停止其他层
+            self.display_window.stop_all()
+            # 启动 PPT
+            ppt_controller.open_presentation(path)
+            ppt_controller.play_on_screen()
+        
+    def detect_screens(self):
+        screens = QApplication.screens()
+        print(f"Detected {len(screens)} screens")
+        for i, screen in enumerate(screens):
+            print(f"Screen {i}: {screen.name()} {screen.geometry()}")
+            
+        # 如果有副屏，自动将展示端发射过去
+        if len(screens) > 1:
+            # 默认最后一个屏幕为副屏
+            target_screen = screens[-1]
+            print(f"Launching Display on Screen: {target_screen.name()}")
+            self.display_window.enter_fullscreen_on_screen(target_screen)
+        else:
+            print("Single screen mode. Display window will open normally.")
+            self.display_window.show()
+
+def main():
+    app = QApplication(sys.argv)
+    app.setApplicationName("Live Screen Control System")
+    
+    # 应用暗色主题
+    import qdarktheme
+    try:
+        qdarktheme.setup_theme()
+    except AttributeError:
+        app.setStyleSheet(qdarktheme.load_stylesheet())
+    
+    display_win = DisplayWindow()
+    
+    # 尝试加载默认背景图片
+    import os
+    
+    # 获取项目根目录 (假设 main.py 在 python_app/ 目录下，而 assets/ 在项目根目录下)
+    # python_app_dir = e:\vs_project\large-screen-control\python_app
+    # project_root = e:\vs_project\large-screen-control
+    current_dir = os.path.dirname(os.path.abspath(__file__))
+    project_root = os.path.dirname(current_dir)
+    
+    bg_candidates = [
+        os.path.join(project_root, "assets", "background.jpg"),
+        os.path.join(project_root, "assets", "background.png"),
+        os.path.join(project_root, "assets", "background.jpeg"),
+        # 兼容当前工作目录
+        os.path.join("assets", "background.jpg"),
+        os.path.join("assets", "background.png"),
+        "background.jpg", 
+        "background.png"
+    ]
+    
+    from core.app_state import app_state
+    
+    bg_found = False
+    for bg_path in bg_candidates:
+        if os.path.exists(bg_path):
+            print(f"Loading background image: {os.path.abspath(bg_path)}")
+            abs_path = os.path.abspath(bg_path)
+            display_win.set_background_image(abs_path)
+            app_state.default_background_path = abs_path
+            bg_found = True
+            break
+            
+    if not bg_found:
+        print("No background image found in assets folder.")
+            
+    control_win = ControlWindow(display_win)
+    control_win.show()
+    
+    sys.exit(app.exec())
+
+if __name__ == "__main__":
+    main()
