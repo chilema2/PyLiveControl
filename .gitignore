@@ -138,3 +138,7 @@ cython_debug/
 .idea/
 .vscode/
 *.swp
+.trae/
+
+venv/
+app/venv/

@@ -1,7 +1,7 @@
 import sys
 from PyQt6.QtWidgets import QApplication, QMainWindow, QWidget, QVBoxLayout, QLabel
 from PyQt6.QtCore import Qt
-from PyQt6.QtGui import QScreen
+from PyQt6.QtGui import QScreen, QIcon
 from ui.control_window import ControlPanel
 from ui.display_window import DisplayWindow
 from utils.ppt_helper import ppt_controller
@@ -10,7 +10,7 @@ class ControlWindow(QMainWindow):
     def __init__(self, display_window: DisplayWindow):
         super().__init__()
         self.display_window = display_window
-        self.setWindowTitle("Live Screen - Control Panel")
+        self.setWindowTitle("亿视播控-控制端")
         self.resize(1280, 720)
         
         # 加载控制面板 UI
@@ -74,7 +74,15 @@ class ControlWindow(QMainWindow):
 
 def main():
     app = QApplication(sys.argv)
-    app.setApplicationName("Live Screen Control System")
+    app.setApplicationName("亿视播控系统")
+    
+    # 设置应用图标
+    import os
+    current_dir = os.path.dirname(os.path.abspath(__file__))
+    project_root = os.path.dirname(current_dir)
+    logo_path = os.path.join(project_root, "assets", "logo.png")
+    if os.path.exists(logo_path):
+        app.setWindowIcon(QIcon(logo_path))
     
     # 应用暗色主题
     import qdarktheme
@@ -86,14 +94,6 @@ def main():
     display_win = DisplayWindow()
     
     # 尝试加载默认背景图片
-    import os
-    
-    # 获取项目根目录 (假设 main.py 在 python_app/ 目录下，而 assets/ 在项目根目录下)
-    # python_app_dir = e:\vs_project\large-screen-control\python_app
-    # project_root = e:\vs_project\large-screen-control
-    current_dir = os.path.dirname(os.path.abspath(__file__))
-    project_root = os.path.dirname(current_dir)
-    
     bg_candidates = [
         os.path.join(project_root, "assets", "background.jpg"),
         os.path.join(project_root, "assets", "background.png"),

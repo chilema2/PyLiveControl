@@ -12,7 +12,7 @@ class DisplayWindow(QMainWindow):
 
     def __init__(self):
         super().__init__()
-        self.setWindowTitle("Live Screen - Display")
+        self.setWindowTitle("亿视播控-显示端")
         self.setStyleSheet("background-color: black;")
         
         self.central_widget = QWidget()
