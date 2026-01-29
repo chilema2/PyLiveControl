@@ -92,3 +92,20 @@ pyinstaller --noconfirm --onedir --windowed --name "亿视播控系统" --icon "
 *   将整个 `dist/亿视播控系统` 文件夹发送给用户即可。
 *   运行目录中的 `亿视播控系统.exe` 启动程序。
 
+### 4. 运行环境注意 (Important for Distribution)
+如果目标电脑（用户电脑）从未安装过 Python 或开发环境，运行程序时可能会报错：
+> **Error: Failed to load Python DLL ... LoadLibrary: 找不到指定的模块**
+
+**解决方法**：
+这是因为目标电脑缺少微软的基础运行库，或者系统版本过低。
+
+1.  **安装运行库**：
+    *   请务必在目标电脑上安装 **Microsoft Visual C++ Redistributable**。
+    *   下载地址：[微软官方下载 (VC_redist.x64.exe)](https://aka.ms/vs/17/release/vc_redist.x64.exe)
+    *   **安装完成后，请务必重启电脑！** (Restart is required)
+
+2.  **检查系统版本**：
+    *   本项目基于 Python 3.13 开发，**不支持 Windows 7**。
+    *   请确保目标电脑使用的是 **Windows 10 或 Windows 11 (64位)**。
+    *   如果是 32位系统，本程序无法运行。
+
