@@ -70,3 +70,25 @@ large-screen-control/
 ├── .gitignore
 └── README.md
 ```
+
+## 6. 打包发布 (Packaging)
+
+若需要将项目打包为可直接分发的 `.exe` 程序，请按照以下步骤操作：
+
+### 1. 安装打包工具
+确保已激活虚拟环境，并安装 `pyinstaller` 和 `pillow`：
+```bash
+pip install pyinstaller pillow
+```
+
+### 2. 执行打包命令
+在项目根目录下运行：
+```bash
+pyinstaller --noconfirm --onedir --windowed --name "亿视播控系统" --icon "assets/logo.png" --add-data "assets;assets" app/main.py
+```
+
+### 3. 获取程序
+打包完成后，可以在 `dist/亿视播控系统` 目录下找到生成的可执行文件。
+*   将整个 `dist/亿视播控系统` 文件夹发送给用户即可。
+*   运行目录中的 `亿视播控系统.exe` 启动程序。
+

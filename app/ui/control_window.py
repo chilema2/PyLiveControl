@@ -172,7 +172,7 @@ class PreviewMonitor(QFrame):
         self.label_tag = QLabel(title)
         self.label_tag.setStyleSheet(f"background-color: {color}; color: white; padding: 2px 5px; font-weight: bold;")
         self.label_tag.setFixedHeight(20)
-        self.label_tag.setFixedWidth(80)
+        self.label_tag.setFixedWidth(120)
         
         # 内容容器 (使用 StackedWidget 支持多类型)
         self.stack = QStackedWidget()

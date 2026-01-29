@@ -32,6 +32,7 @@ class DisplayWindow(QMainWindow):
         
         # 2. 视频播放器
         self.video_widget = QVideoWidget()
+        self.video_widget.setAspectRatioMode(Qt.AspectRatioMode.IgnoreAspectRatio)
         self.video_widget.hide()
         self.layout.addWidget(self.video_widget)
         

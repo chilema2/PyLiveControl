@@ -1,4 +1,5 @@
 import sys
+import os
 from PyQt6.QtWidgets import QApplication, QMainWindow, QWidget, QVBoxLayout, QLabel
 from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QScreen, QIcon
@@ -72,10 +73,21 @@ class ControlWindow(QMainWindow):
             print("Single screen mode. Display window will open normally.")
             self.display_window.show()
 
+def get_resource_path(relative_path):
+    """ Get absolute path to resource, works for dev and for PyInstaller """
+    try:
+        # PyInstaller creates a temp folder and stores path in _MEIPASS
+        base_path = sys._MEIPASS
+    except Exception:
+        # base_path = os.path.abspath(".")
+        # 兼容开发环境：main.py 在 app/ 目录下，资源在 assets/ (上级目录)
+        base_path = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+    return os.path.join(base_path, relative_path)
+
 def main():
     # Windows 任务栏图标修复
     import ctypes
-    import os
     if os.name == 'nt':
         myappid = 'evision.large_screen_control.version.1.0' 
         ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(myappid)
@@ -84,10 +96,7 @@ def main():
     app.setApplicationName("亿视播控系统")
     
     # 设置应用图标
-    import os
-    current_dir = os.path.dirname(os.path.abspath(__file__))
-    project_root = os.path.dirname(current_dir)
-    logo_path = os.path.join(project_root, "assets", "logo.png")
+    logo_path = get_resource_path(os.path.join("assets", "logo.png"))
     if os.path.exists(logo_path):
         app.setWindowIcon(QIcon(logo_path))
     
@@ -102,14 +111,9 @@ def main():
     
     # 尝试加载默认背景图片
     bg_candidates = [
-        os.path.join(project_root, "assets", "background.jpg"),
-        os.path.join(project_root, "assets", "background.png"),
-        os.path.join(project_root, "assets", "background.jpeg"),
-        # 兼容当前工作目录
-        os.path.join("assets", "background.jpg"),
-        os.path.join("assets", "background.png"),
-        "background.jpg", 
-        "background.png"
+        get_resource_path(os.path.join("assets", "background.jpg")),
+        get_resource_path(os.path.join("assets", "background.png")),
+        get_resource_path(os.path.join("assets", "background.jpeg")),
     ]
     
     from core.app_state import app_state
