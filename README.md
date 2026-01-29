@@ -82,10 +82,20 @@ pip install pyinstaller pillow
 ```
 
 ### 2. 执行打包命令
-在项目根目录下运行：
+
+#### 方式 A：生成单文件 (推荐，方便分发)
+生成一个独立的 `.exe` 文件，用户只需要这一个文件即可运行。
+```bash
+pyinstaller --noconfirm --onefile --windowed --name "亿视播控系统" --icon "assets/logo.png" --add-data "assets;assets" app/main.py
+```
+*   打包后文件在 `dist/亿视播控系统.exe`。
+
+#### 方式 B：生成文件夹 (启动稍快)
+生成一个包含 `.exe` 和 `_internal` 文件夹的目录。
 ```bash
 pyinstaller --noconfirm --onedir --windowed --name "亿视播控系统" --icon "assets/logo.png" --add-data "assets;assets" app/main.py
 ```
+*   **注意**：分发时必须拷贝**整个文件夹**，不能只拷 exe 文件！
 
 ### 3. 获取程序
 打包完成后，可以在 `dist/亿视播控系统` 目录下找到生成的可执行文件。
