@@ -1,4 +1,4 @@
-from PyQt6.QtWidgets import QMainWindow, QWidget, QVBoxLayout, QLabel
+from PyQt6.QtWidgets import QMainWindow, QWidget, QVBoxLayout, QLabel, QSizePolicy
 from PyQt6.QtCore import Qt, QUrl, pyqtSignal
 from PyQt6.QtGui import QScreen, QPixmap, QImage
 from PyQt6.QtMultimedia import QMediaPlayer, QAudioOutput
@@ -13,6 +13,7 @@ class DisplayWindow(QMainWindow):
     def __init__(self):
         super().__init__()
         self.setWindowTitle("亿视播控-显示端")
+        self.setWindowFlags(Qt.WindowType.FramelessWindowHint)
         self.setStyleSheet("background-color: black;")
         
         self.central_widget = QWidget()
@@ -25,6 +26,7 @@ class DisplayWindow(QMainWindow):
         self.label_default.setStyleSheet("color: white; font-size: 40px; font-weight: bold;")
         self.label_default.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.label_default.setScaledContents(True) # 允许自动缩放内容铺满
+        self.label_default.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Ignored)
         self.layout.addWidget(self.label_default)
         
         # 背景图片存储
@@ -33,6 +35,7 @@ class DisplayWindow(QMainWindow):
         # 2. 视频播放器
         self.video_widget = QVideoWidget()
         self.video_widget.setAspectRatioMode(Qt.AspectRatioMode.IgnoreAspectRatio)
+        self.video_widget.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Ignored)
         self.video_widget.hide()
         self.layout.addWidget(self.video_widget)
         
@@ -46,6 +49,7 @@ class DisplayWindow(QMainWindow):
         # 3. 图片/PDF 渲染层
         self.image_label = QLabel()
         self.image_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.image_label.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Ignored)
         self.image_label.hide()
         self.layout.addWidget(self.image_label)
         
@@ -57,6 +61,7 @@ class DisplayWindow(QMainWindow):
         self.setScreen(screen)
         self.move(screen.geometry().x(), screen.geometry().y())
         self.showFullScreen()
+        self.raise_()
 
     def on_media_status_changed(self, status):
         """当视频播放结束时，显示默认背景"""
