@@ -14,9 +14,13 @@ import os
 
 class ResourceListWidget(QWidget):
     sig_resource_selected = pyqtSignal(str, str) # path, type
+    sig_reset_visual = pyqtSignal() # 重置信号
 
     def __init__(self):
         super().__init__()
+        self.current_visual_folder = None
+        self.current_audio_folder = None
+        
         layout = QVBoxLayout(self)
         layout.setContentsMargins(5, 5, 5, 5)
         
@@ -26,10 +30,22 @@ class ResourceListWidget(QWidget):
         visual_layout = QVBoxLayout(visual_group)
         visual_layout.setContentsMargins(5, 15, 5, 5) # Top margin for title
         
+        # 按钮布局
+        visual_btn_layout = QHBoxLayout()
+        visual_btn_layout.setSpacing(5)
+        
         btn_visual_folder = QPushButton("📁 打开文件夹")
         btn_visual_folder.setStyleSheet("font-weight: normal; font-size: 12px;")
         btn_visual_folder.clicked.connect(lambda: self.add_folder('visual'))
-        visual_layout.addWidget(btn_visual_folder)
+        visual_btn_layout.addWidget(btn_visual_folder)
+        
+        btn_visual_refresh = QPushButton("🔄 刷新")
+        btn_visual_refresh.setStyleSheet("font-weight: normal; font-size: 12px;")
+        btn_visual_refresh.setFixedWidth(60)
+        btn_visual_refresh.clicked.connect(lambda: self.refresh_folder('visual'))
+        visual_btn_layout.addWidget(btn_visual_refresh)
+        
+        visual_layout.addLayout(visual_btn_layout)
         
         self.tree_visual = QTreeWidget()
         self.tree_visual.setHeaderHidden(True)
@@ -45,10 +61,22 @@ class ResourceListWidget(QWidget):
         audio_layout = QVBoxLayout(audio_group)
         audio_layout.setContentsMargins(5, 15, 5, 5)
         
+        # 按钮布局
+        audio_btn_layout = QHBoxLayout()
+        audio_btn_layout.setSpacing(5)
+        
         btn_audio_folder = QPushButton("📁 打开文件夹")
         btn_audio_folder.setStyleSheet("font-weight: normal; font-size: 12px;")
         btn_audio_folder.clicked.connect(lambda: self.add_folder('audio'))
-        audio_layout.addWidget(btn_audio_folder)
+        audio_btn_layout.addWidget(btn_audio_folder)
+        
+        btn_audio_refresh = QPushButton("🔄 刷新")
+        btn_audio_refresh.setStyleSheet("font-weight: normal; font-size: 12px;")
+        btn_audio_refresh.setFixedWidth(60)
+        btn_audio_refresh.clicked.connect(lambda: self.refresh_folder('audio'))
+        audio_btn_layout.addWidget(btn_audio_refresh)
+        
+        audio_layout.addLayout(audio_btn_layout)
         
         self.tree_audio = QTreeWidget()
         self.tree_audio.setHeaderHidden(True)
@@ -66,11 +94,36 @@ class ResourceListWidget(QWidget):
     def add_folder(self, category):
         folder = QFileDialog.getExistingDirectory(self, f"选择{category}文件夹")
         if folder:
+            # 保存当前路径
+            if category == 'visual':
+                self.current_visual_folder = folder
+            else:
+                self.current_audio_folder = folder
+                
             tree = self.tree_visual if category == 'visual' else self.tree_audio
             # 清空旧内容（如果需要每次覆盖）或者追加？通常“打开”可能是追加或覆盖
             # 用户习惯可能不同，这里假设是追加到根节点
             self.process_folder(folder, tree.invisibleRootItem(), category)
 
+    def refresh_folder(self, category):
+        """刷新文件夹内容"""
+        folder_path = self.current_visual_folder if category == 'visual' else self.current_audio_folder
+        
+        if not folder_path or not os.path.exists(folder_path):
+            return
+            
+        tree = self.tree_visual if category == 'visual' else self.tree_audio
+        
+        # 1. 清空 Tree
+        tree.clear()
+        
+        # 2. 重新加载
+        self.process_folder(folder_path, tree.invisibleRootItem(), category)
+        
+        # 3. 如果是演示素材，触发重置
+        if category == 'visual':
+            self.sig_reset_visual.emit()
+            
     def process_folder(self, folder_path, parent_item, category):
         folder_name = os.path.basename(folder_path)
         # 创建文件夹节点
@@ -302,6 +355,7 @@ class ControlPanel(QWidget):
         # 左侧：资源库
         self.resource_list = ResourceListWidget()
         self.resource_list.sig_resource_selected.connect(self.on_resource_selected)
+        self.resource_list.sig_reset_visual.connect(self.on_visual_reset)
         layout.addWidget(self.resource_list, 1)
         
         # 中间：监视器与 TAKE
@@ -678,4 +732,24 @@ class ControlPanel(QWidget):
             self.pgm.update_content(app_state.default_background_path, 'image')
         else:
             self.pgm.update_content(None, None)
+
+    def on_visual_reset(self):
+        """处理演示素材重置信号"""
+        # 1. 清空 PVW
+        self.pvw.update_content(None, None)
+        
+        # 2. 清空 PGM / 恢复背景 (复用黑屏逻辑)
+        self.on_black_screen()
+        
+        # 3. 隐藏所有控制面板
+        self.video_controls.hide()
+        self.pdf_controls.hide()
+        self.ppt_controls.hide()
+        self.audio_controls.hide()
+        self.btn_black.show()
+        
+        # 4. 停止所有媒体播放（如果需要）
+        self.audio_player.stop()
+        self.btn_audio_play.setText("▶ 播放")
+        self.lbl_audio_name.setText("未选择音频")
 
