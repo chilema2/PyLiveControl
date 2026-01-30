@@ -42,8 +42,8 @@
 
 1.  **克隆项目**
     ```bash
-    git clone git@gitlab.evisioncn.com:evision-operation/large-screen-control.git
-    cd large-screen-control
+    git clone https://github.com/chilema2/PyLiveControl.git
+    cd PyLiveControl
     ```
 
 2.  **创建虚拟环境**
@@ -64,7 +64,7 @@ python app/main.py
 
 ## 5. 目录结构
 ```
-large-screen-control/
+PyLiveControl/
 ├── app/                # 应用程序源代码
 │   ├── core/           # 核心逻辑
 │   ├── ui/             # 界面组件 (ControlWindow, DisplayWindow)
