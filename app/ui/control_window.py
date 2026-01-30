@@ -542,18 +542,29 @@ class PreviewMonitor(QFrame):
             self.content_area.setText(f"Loaded: {os.path.basename(path)}\nType: {res_type}\nError: {str(e)}")
 
 class ControlPanel(QWidget):
-    sig_take = pyqtSignal(str, str) # path, type
+    # 定义信号
+    sig_take = pyqtSignal(str, str) # path, res_type
     
-    # 新增控制信号
-    sig_black_screen = pyqtSignal() # 黑屏信号
-    sig_video_play = pyqtSignal()   # 播放/暂停
-    sig_video_replay = pyqtSignal() # 重新播放
-    sig_video_vol = pyqtSignal(int) # 音量控制
+    # 视频控制信号
+    sig_video_play = pyqtSignal()
+    sig_video_replay = pyqtSignal()
+    sig_video_vol = pyqtSignal(int)
+    sig_video_seek = pyqtSignal(int) # 新增：视频跳转信号
+
+    # PDF 控制信号
     sig_pdf_prev = pyqtSignal()
     sig_pdf_next = pyqtSignal()
     sig_pdf_goto = pyqtSignal(int)
+    
+    # PPT 控制信号
     sig_ppt_prev = pyqtSignal()
     sig_ppt_next = pyqtSignal()
+    
+    # 黑屏/背景信号
+    sig_black_screen = pyqtSignal()
+    
+    # Loading state signal
+    sig_loading = pyqtSignal(bool)
 
     def __init__(self):
         super().__init__()
@@ -570,6 +581,11 @@ class ControlPanel(QWidget):
         
         # PVW
         self.pvw = PreviewMonitor("PVW (预监)", "green")
+        
+        # 连接 PVW 视频信号
+        self.pvw.media_player.positionChanged.connect(self.on_video_position_changed)
+        self.pvw.media_player.durationChanged.connect(self.on_video_duration_changed)
+        
         center_layout.addWidget(self.pvw, 4)
         
         # TAKE 栏
@@ -622,7 +638,7 @@ class ControlPanel(QWidget):
         v_layout = QVBoxLayout(self.video_controls)
         v_layout.setContentsMargins(0, 0, 0, 0)
         
-        self.btn_play = QPushButton("▶ 播放 / ⏸ 暂停")
+        self.btn_play = QPushButton("▶ 播放")
         self.btn_play.setMinimumHeight(40)
         self.btn_play.clicked.connect(self.on_play_clicked)
         
@@ -630,8 +646,25 @@ class ControlPanel(QWidget):
         self.btn_replay.setMinimumHeight(40)
         self.btn_replay.clicked.connect(self.on_replay_clicked)
         
+        # 视频进度条
+        video_progress_layout = QHBoxLayout()
+        video_progress_layout.addWidget(QLabel("进度:"))
+        self.slider_video_progress = QSlider(Qt.Orientation.Horizontal)
+        self.slider_video_progress.setRange(0, 0)
+        self.slider_video_progress.valueChanged.connect(self.on_video_slider_value_changed)
+        video_progress_layout.addWidget(self.slider_video_progress)
+        
+        self.lbl_video_time = QLabel("00:00 / 00:00")
+        self.lbl_video_time.setStyleSheet("color: #ecf0f1; font-size: 12px;")
+        video_progress_layout.addWidget(self.lbl_video_time)
+        
         v_layout.addWidget(self.btn_play)
         v_layout.addWidget(self.btn_replay)
+        
+        # 增加间距
+        v_layout.addSpacing(10)
+        v_layout.addLayout(video_progress_layout)
+        v_layout.addSpacing(10)
         
         # 视频音量控制
         video_vol_layout = QHBoxLayout()
@@ -715,7 +748,7 @@ class ControlPanel(QWidget):
         self.audio_controls = QWidget()
         audio_layout = QVBoxLayout(self.audio_controls)
         audio_layout.setContentsMargins(0, 0, 0, 0)
-        audio_layout.setSpacing(10)
+        # audio_layout.setSpacing(10) # 保持默认或根据需要调整
 
         # 音频文件名
         self.lbl_audio_name = QLabel("未选择音频")
@@ -723,13 +756,39 @@ class ControlPanel(QWidget):
         self.lbl_audio_name.setStyleSheet("color: #ecf0f1; font-size: 14px; font-weight: bold;")
         audio_layout.addWidget(self.lbl_audio_name)
 
-        # 播放/暂停
+        # 播放按钮
         self.btn_audio_play = QPushButton("▶ 播放")
-        self.btn_audio_play.setMinimumHeight(45)
+        self.btn_audio_play.setMinimumHeight(40)
         self.btn_audio_play.clicked.connect(self.on_audio_play)
         audio_layout.addWidget(self.btn_audio_play)
 
-        # 音量控制
+        # 重新播放按钮
+        self.btn_audio_replay = QPushButton("🔄 重新播放")
+        self.btn_audio_replay.setMinimumHeight(40)
+        self.btn_audio_replay.clicked.connect(self.on_audio_replay_clicked)
+        audio_layout.addWidget(self.btn_audio_replay)
+
+        # 增加间距
+        audio_layout.addSpacing(10)
+
+        # 进度条
+        progress_layout = QHBoxLayout()
+        progress_layout.addWidget(QLabel("进度:"))
+        self.slider_audio_progress = QSlider(Qt.Orientation.Horizontal)
+        self.slider_audio_progress.setRange(0, 0)
+        self.slider_audio_progress.valueChanged.connect(self.on_audio_slider_value_changed)
+        progress_layout.addWidget(self.slider_audio_progress)
+        
+        self.lbl_audio_time = QLabel("00:00 / 00:00")
+        self.lbl_audio_time.setStyleSheet("color: #ecf0f1; font-size: 12px;")
+        progress_layout.addWidget(self.lbl_audio_time)
+        
+        audio_layout.addLayout(progress_layout)
+
+        # 增加间距
+        audio_layout.addSpacing(10)
+
+        # 音量
         vol_layout = QHBoxLayout()
         vol_layout.addWidget(QLabel("音量:"))
         self.slider_audio_vol = QSlider(Qt.Orientation.Horizontal)
@@ -737,6 +796,7 @@ class ControlPanel(QWidget):
         self.slider_audio_vol.setValue(50)
         self.slider_audio_vol.valueChanged.connect(self.on_audio_vol)
         vol_layout.addWidget(self.slider_audio_vol)
+        
         audio_layout.addLayout(vol_layout)
         
         self.audio_controls.hide()
@@ -746,6 +806,10 @@ class ControlPanel(QWidget):
         self.audio_output = QAudioOutput()
         self.audio_player.setAudioOutput(self.audio_output)
         self.audio_output.setVolume(0.5)
+        
+        # 连接音频信号
+        self.audio_player.positionChanged.connect(self.on_audio_position_changed)
+        self.audio_player.durationChanged.connect(self.on_audio_duration_changed)
 
         # 通用控制 (Blackout) - 放在最上方或显眼位置，这里调整到布局中
         self.btn_black = QPushButton("⛔ BLACKOUT (黑屏/背景)")
@@ -897,8 +961,10 @@ class ControlPanel(QWidget):
         # 同步 PGM 播放状态
         if self.pgm.media_player.playbackState() == QMediaPlayer.PlaybackState.PlayingState:
             self.pgm.media_player.pause()
+            self.btn_play.setText("▶ 播放")
         else:
             self.pgm.media_player.play()
+            self.btn_play.setText("⏸ 暂停")
 
     def on_replay_clicked(self):
         self.sig_video_replay.emit()
@@ -912,6 +978,48 @@ class ControlPanel(QWidget):
         # value is 0-100, setVolume expects 0.0-1.0
         self.pgm.audio_output.setVolume(value / 100.0)
         self.sig_video_vol.emit(value)
+
+    def update_video_time_label(self, current, total):
+        self.lbl_video_time.setText(f"{self.format_time(current)} / {self.format_time(total)}")
+
+    def on_video_position_changed(self, position):
+        # 只在视频模式下更新
+        if app_state.current_preview_type != 'video':
+            return
+            
+        if not self.slider_video_progress.isSliderDown():
+            self.slider_video_progress.blockSignals(True)
+            self.slider_video_progress.setValue(position)
+            self.slider_video_progress.blockSignals(False)
+        self.update_video_time_label(position, self.pvw.media_player.duration())
+
+    def on_video_duration_changed(self, duration):
+        self.slider_video_progress.setRange(0, duration)
+        self.update_video_time_label(self.pvw.media_player.position(), duration)
+        
+    def on_video_slider_value_changed(self, value):
+        # 用户拖动进度条，跳转视频
+        # 移除 PVW 跳转，避免干扰预览，并解决回弹问题
+        # self.pvw.media_player.setPosition(value) 
+        
+        # 暂停 PVW 播放，防止信号回弹
+        self.pvw.media_player.pause()
+        self.btn_play.setText("▶ 播放") # 假设视频控制区有 btn_play，需确认变量名
+        
+        self.update_video_time_label(value, self.pvw.media_player.duration())
+        
+        # 同步 PGM 播放进度
+        # 当用户调整预览进度时，如果直播窗口也在播放内容（通常是 TAKE 后的状态），也应同步
+        # 这里简单处理：只要 PGM 媒体播放器已加载媒体，就尝试同步进度
+        if self.pgm.media_player.mediaStatus() in [
+            QMediaPlayer.MediaStatus.BufferedMedia, 
+            QMediaPlayer.MediaStatus.LoadedMedia,
+            QMediaPlayer.MediaStatus.BufferingMedia
+        ]:
+            self.pgm.media_player.setPosition(value)
+            
+        # 发送信号同步副屏 (DisplayWindow)
+        self.sig_video_seek.emit(value)
 
     def on_black_screen(self):
         # 更新 PGM 为背景图或黑屏
@@ -928,6 +1036,12 @@ class ControlPanel(QWidget):
         else:
             self.audio_player.play()
             self.btn_audio_play.setText("⏸ 暂停")
+
+    def on_audio_replay_clicked(self):
+        """音频重新播放"""
+        self.audio_player.setPosition(0)
+        self.audio_player.play()
+        self.btn_audio_play.setText("⏸ 暂停")
 
     def on_audio_vol(self, value):
         # value is 0-100, setVolume expects 0.0-1.0
@@ -959,4 +1073,32 @@ class ControlPanel(QWidget):
         self.audio_player.stop()
         self.btn_audio_play.setText("▶ 播放")
         self.lbl_audio_name.setText("未选择音频")
+        self.slider_audio_progress.setValue(0)
+        self.lbl_audio_time.setText("00:00 / 00:00")
+        self.slider_video_progress.setValue(0)
+        self.lbl_video_time.setText("00:00 / 00:00")
+
+    def format_time(self, ms):
+        seconds = (ms // 1000) % 60
+        minutes = (ms // 60000)
+        return f"{minutes:02}:{seconds:02}"
+        
+    def update_audio_time_label(self, current, total):
+        self.lbl_audio_time.setText(f"{self.format_time(current)} / {self.format_time(total)}")
+
+    def on_audio_position_changed(self, position):
+        if not self.slider_audio_progress.isSliderDown():
+            self.slider_audio_progress.blockSignals(True)
+            self.slider_audio_progress.setValue(position)
+            self.slider_audio_progress.blockSignals(False)
+        self.update_audio_time_label(position, self.audio_player.duration())
+
+    def on_audio_duration_changed(self, duration):
+        self.slider_audio_progress.setRange(0, duration)
+        self.update_audio_time_label(self.audio_player.position(), duration)
+        
+    def on_audio_slider_value_changed(self, value):
+        # 只有在用户交互时才会触发此逻辑 (因为自动更新时我们 blockSignals 了)
+        self.audio_player.setPosition(value)
+        self.update_audio_time_label(value, self.audio_player.duration())
 

@@ -100,6 +100,15 @@ class DisplayWindow(QMainWindow):
     def set_volume(self, value):
         # value is 0-100
         self.audio_output.setVolume(value / 100.0)
+
+    def seek_video(self, position):
+        """跳转视频进度"""
+        if self.player.mediaStatus() in [
+            QMediaPlayer.MediaStatus.BufferedMedia, 
+            QMediaPlayer.MediaStatus.LoadedMedia,
+            QMediaPlayer.MediaStatus.BufferingMedia
+        ]:
+            self.player.setPosition(position)
             
     def replay_video(self):
         self.player.setPosition(0)

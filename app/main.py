@@ -37,6 +37,7 @@ class ControlWindow(QMainWindow):
         self.panel.sig_video_play.connect(self.display_window.toggle_video)
         self.panel.sig_video_replay.connect(self.display_window.replay_video)
         self.panel.sig_video_vol.connect(self.display_window.set_volume)
+        self.panel.sig_video_seek.connect(self.display_window.seek_video) # 连接跳转信号
         
         # Connect Display Window signals
         self.display_window.sig_media_finished.connect(self.panel.on_media_finished)
