@@ -114,6 +114,26 @@ class DisplayWindow(QMainWindow):
             self.render_pdf_page(page_index)
         except Exception as e:
             print(f"PDF Error: {e}")
+
+    def show_image(self, path):
+        """显示图片"""
+        # 隐藏其他层
+        self.label_default.hide()
+        self.video_widget.hide()
+        self.player.stop()
+        self.image_label.show()
+        
+        try:
+            pixmap = QPixmap(path)
+            self.image_label.setPixmap(pixmap.scaled(
+                self.size(),
+                Qt.AspectRatioMode.KeepAspectRatio,
+                Qt.TransformationMode.SmoothTransformation
+            ))
+            # 清除 PDF 状态，防止混淆
+            self.current_pdf_doc = None
+        except Exception as e:
+            print(f"Image Error: {e}")
             
     def render_pdf_page(self, page_index):
         if not self.current_pdf_doc: return

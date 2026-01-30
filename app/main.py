@@ -46,10 +46,18 @@ class ControlWindow(QMainWindow):
         
     def on_take(self, path, res_type):
         print(f"TAKE: {path} ({res_type})")
+        
+        # 检查副屏状态，如果未显示则启动
+        if not self.display_window.isVisible():
+            print("Display window is not visible. Relaunching...")
+            self.launch_display_window()
+            
         if res_type == 'video':
             self.display_window.play_video(path)
         elif res_type == 'pdf':
             self.display_window.show_pdf(path)
+        elif res_type == 'image':
+            self.display_window.show_image(path)
         elif res_type == 'ppt':
             # 停止其他层
             self.display_window.stop_all()
@@ -65,12 +73,20 @@ class ControlWindow(QMainWindow):
             
         # 如果有副屏，自动将展示端发射过去
         if len(screens) > 1:
+            self.launch_display_window()
+        else:
+            print("Single screen mode. Display window will open normally.")
+            self.display_window.show()
+
+    def launch_display_window(self):
+        """启动/激活展示端窗口并移动到副屏"""
+        screens = QApplication.screens()
+        if len(screens) > 1:
             # 默认最后一个屏幕为副屏
             target_screen = screens[-1]
             print(f"Launching Display on Screen: {target_screen.name()}")
             self.display_window.enter_fullscreen_on_screen(target_screen)
         else:
-            print("Single screen mode. Display window will open normally.")
             self.display_window.show()
 
 def get_resource_path(relative_path):
