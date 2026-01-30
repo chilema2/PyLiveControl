@@ -1,8 +1,9 @@
 from PyQt6.QtWidgets import QMainWindow, QWidget, QVBoxLayout, QLabel, QSizePolicy
 from PyQt6.QtCore import Qt, QUrl, pyqtSignal
-from PyQt6.QtGui import QScreen, QPixmap, QImage
+from PyQt6.QtGui import QScreen, QPixmap, QImage, QColor
 from PyQt6.QtMultimedia import QMediaPlayer, QAudioOutput
 from PyQt6.QtMultimediaWidgets import QVideoWidget
+from PyQt6.QtWebEngineWidgets import QWebEngineView
 import fitz  # PyMuPDF
 import os
 from utils.ppt_helper import ppt_controller
@@ -53,6 +54,13 @@ class DisplayWindow(QMainWindow):
         self.image_label.hide()
         self.layout.addWidget(self.image_label)
         
+        # 4. 网页浏览器
+        self.web_view = QWebEngineView()
+        self.web_view.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Ignored)
+        self.web_view.page().setBackgroundColor(QColor("black"))
+        self.web_view.hide()
+        self.layout.addWidget(self.web_view)
+        
         # 状态
         self.current_pdf_doc = None
         self.current_pdf_page = 0
@@ -73,6 +81,7 @@ class DisplayWindow(QMainWindow):
         # 隐藏其他层
         self.label_default.hide()
         self.image_label.hide()
+        self.web_view.hide()
         self.video_widget.show()
         
         self.player.setSource(QUrl.fromLocalFile(path))
@@ -97,12 +106,14 @@ class DisplayWindow(QMainWindow):
         # 确保显示视频层（防止之前已经结束后切回了背景）
         self.label_default.hide()
         self.image_label.hide()
+        self.web_view.hide()
         self.video_widget.show()
         
     def show_pdf(self, path, page_index=0):
         # 隐藏其他层
         self.label_default.hide()
         self.video_widget.hide()
+        self.web_view.hide()
         self.player.stop()
         self.image_label.show()
         
@@ -120,6 +131,7 @@ class DisplayWindow(QMainWindow):
         # 隐藏其他层
         self.label_default.hide()
         self.video_widget.hide()
+        self.web_view.hide()
         self.player.stop()
         self.image_label.show()
         
@@ -134,6 +146,19 @@ class DisplayWindow(QMainWindow):
             self.current_pdf_doc = None
         except Exception as e:
             print(f"Image Error: {e}")
+
+    def show_web(self, url):
+        """显示网页"""
+        # 隐藏其他层
+        self.label_default.hide()
+        self.video_widget.hide()
+        self.image_label.hide()
+        self.player.stop()
+        self.web_view.show()
+        
+        if self.web_view.url() != QUrl(url):
+            self.web_view.load(QUrl(url))
+        self.current_pdf_doc = None
             
     def render_pdf_page(self, page_index):
         if not self.current_pdf_doc: return
@@ -208,4 +233,9 @@ class DisplayWindow(QMainWindow):
         super().resizeEvent(event)
 
     def stop_all(self):
-        self.show_default_screen()
+        self.player.stop()
+        self.video_widget.hide()
+        self.image_label.hide()
+        self.web_view.hide()
+        self.label_default.show()
+        self.current_pdf_doc = None

@@ -2,15 +2,133 @@ from PyQt6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QListWidget, QListWidgetItem, 
     QPushButton, QLabel, QSplitter, QFrame, QFileDialog, QGroupBox,
     QTreeWidget, QTreeWidgetItem, QStackedWidget, QSlider, QSpinBox,
-    QSizePolicy
+    QSizePolicy, QInputDialog, QMessageBox, QDialog, QFormLayout, 
+    QLineEdit, QDialogButtonBox
 )
 from PyQt6.QtCore import Qt, pyqtSignal, QSize, QUrl
 from PyQt6.QtGui import QIcon, QColor, QPixmap, QImage
 from PyQt6.QtMultimedia import QMediaPlayer, QAudioOutput
 from PyQt6.QtMultimediaWidgets import QVideoWidget
+from PyQt6.QtWebEngineWidgets import QWebEngineView
 from core.app_state import app_state
 from utils.ppt_helper import get_ppt_thumbnail
 import os
+import configparser
+
+class AddWebDialog(QDialog):
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle("添加网页")
+        self.setMinimumWidth(400) # 放大窗口
+        self.batch_data = [] # 存储批量导入的数据
+        
+        layout = QVBoxLayout(self)
+        
+        # 表单区域
+        form_layout = QFormLayout()
+        form_layout.setSpacing(10)
+        
+        self.name_edit = QLineEdit()
+        self.name_edit.setPlaceholderText("请输入网页显示名称")
+        
+        self.url_edit = QLineEdit()
+        self.url_edit.setText("https://")
+        self.url_edit.setPlaceholderText("请输入网页地址")
+        
+        # 加大字体
+        self.name_edit.setStyleSheet("font-size: 14px; padding: 5px;")
+        self.url_edit.setStyleSheet("font-size: 14px; padding: 5px;")
+        
+        form_layout.addRow(QLabel("显示名称:"), self.name_edit)
+        form_layout.addRow(QLabel("网页地址:"), self.url_edit)
+        
+        layout.addLayout(form_layout)
+        
+        # 批量导入说明
+        hint = QLabel("批量导入格式：名称,网址 (每行一条，支持txt文件)")
+        hint.setStyleSheet("color: gray; font-size: 12px;")
+        layout.addWidget(hint)
+        
+        # 批量导入按钮
+        btn_batch = QPushButton("📂 批量导入")
+        btn_batch.clicked.connect(self.import_batch)
+        layout.addWidget(btn_batch)
+        
+        # 按钮区域
+        buttons = QDialogButtonBox(
+            QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
+        )
+        buttons.button(QDialogButtonBox.StandardButton.Ok).setText("确认")
+        buttons.button(QDialogButtonBox.StandardButton.Cancel).setText("取消")
+        
+        buttons.accepted.connect(self.accept)
+        buttons.rejected.connect(self.reject)
+        layout.addWidget(buttons)
+        
+    def import_batch(self):
+        path, _ = QFileDialog.getOpenFileName(self, "选择文本文件", "", "Text Files (*.txt);;All Files (*)")
+        if path:
+            try:
+                count = 0
+                with open(path, 'r', encoding='utf-8') as f:
+                    for line in f:
+                        line = line.strip()
+                        if not line: continue
+                        
+                        # 支持逗号、中文逗号、竖线、冒号分隔
+                        name = ""
+                        url = ""
+                        
+                        # 优先处理中文分隔符（最不容易混淆）
+                        if '，' in line:
+                            parts = line.split('，', 1)
+                            name, url = parts[0].strip(), parts[1].strip()
+                        elif '：' in line:
+                            parts = line.split('：', 1)
+                            name, url = parts[0].strip(), parts[1].strip()
+                        elif '|' in line:
+                            parts = line.split('|', 1)
+                            name, url = parts[0].strip(), parts[1].strip()
+                        elif ',' in line:
+                            parts = line.split(',', 1)
+                            name, url = parts[0].strip(), parts[1].strip()
+                        elif ':' in line:
+                            # 英文冒号需特殊处理，防止误切 http://
+                            parts = line.split(':', 1)
+                            prefix = parts[0].strip().lower()
+                            # 如果冒号前是协议头(http/https/ftp)，则认为整行是URL
+                            if prefix in ['http', 'https', 'ftp']:
+                                url = line
+                                name = "网页链接"
+                            else:
+                                name, url = parts[0].strip(), parts[1].strip()
+                        else:
+                            # 只有URL的情况
+                            url = line
+                            name = "网页链接"
+                            
+                        if url:
+                            self.batch_data.append((name, url))
+                            count += 1
+                
+                if count > 0:
+                    QMessageBox.information(self, "导入成功", f"已读取 {count} 条记录，点击确认完成添加。")
+                    self.accept()
+                else:
+                    QMessageBox.warning(self, "提示", "文件中未找到有效内容")
+                    
+            except Exception as e:
+                QMessageBox.warning(self, "导入失败", str(e))
+
+    def get_data(self):
+        # 如果有批量数据，返回列表
+        if self.batch_data:
+            return self.batch_data
+            
+        # 否则返回单条输入 (作为列表)
+        name = self.name_edit.text().strip()
+        url = self.url_edit.text().strip()
+        return [(name, url)]
 
 class ResourceListWidget(QWidget):
     sig_resource_selected = pyqtSignal(str, str) # path, type
@@ -44,6 +162,12 @@ class ResourceListWidget(QWidget):
         btn_visual_refresh.setFixedWidth(60)
         btn_visual_refresh.clicked.connect(lambda: self.refresh_folder('visual'))
         visual_btn_layout.addWidget(btn_visual_refresh)
+
+        btn_add_web = QPushButton("🌐 添加网页")
+        btn_add_web.setStyleSheet("font-weight: normal; font-size: 12px;")
+        btn_add_web.setFixedWidth(100) # 增加宽度
+        btn_add_web.clicked.connect(self.add_web_shortcut)
+        visual_btn_layout.addWidget(btn_add_web)
         
         visual_layout.addLayout(visual_btn_layout)
         
@@ -123,6 +247,46 @@ class ResourceListWidget(QWidget):
         # 3. 如果是演示素材，触发重置
         if category == 'visual':
             self.sig_reset_visual.emit()
+
+    def add_web_shortcut(self):
+        """手动添加网页快捷方式"""
+        if not self.current_visual_folder or not os.path.exists(self.current_visual_folder):
+            QMessageBox.warning(self, "提示", "请先打开演示素材文件夹")
+            return
+
+        dialog = AddWebDialog(self)
+        if dialog.exec() == QDialog.DialogCode.Accepted:
+            data_list = dialog.get_data()
+            if not data_list: return
+            
+            success_count = 0
+            
+            for name, url in data_list:
+                if not url: continue
+                if not name: name = "新网页"
+
+                # 清理文件名
+                safe_name = "".join([c for c in name if c.isalnum() or c in (' ', '-', '_')]).strip()
+                if not safe_name:
+                    safe_name = "web_shortcut"
+                    
+                # 避免文件名冲突逻辑移除，直接覆盖
+                file_path = os.path.join(self.current_visual_folder, f"{safe_name}.url")
+                
+                try:
+                    with open(file_path, 'w') as f:
+                        f.write("[InternetShortcut]\n")
+                        f.write(f"URL={url}\n")
+                    success_count += 1
+                except Exception as e:
+                    print(f"Error creating shortcut for {name}: {e}")
+            
+            # 刷新列表
+            self.refresh_folder('visual')
+            
+            # 如果是批量导入（超过1个），显示提示
+            if len(data_list) > 1:
+                QMessageBox.information(self, "操作完成", f"已成功添加 {success_count} 个网页快捷方式。")
             
     def process_folder(self, folder_path, parent_item, category):
         folder_name = os.path.basename(folder_path)
@@ -160,7 +324,7 @@ class ResourceListWidget(QWidget):
     def is_valid_file(self, path, category):
         ext = os.path.splitext(path)[1].lower()
         if category == 'visual':
-            return ext in ['.mp4', '.webm', '.pdf', '.ppt', '.pptx', '.png', '.jpg', '.jpeg']
+            return ext in ['.mp4', '.webm', '.pdf', '.ppt', '.pptx', '.png', '.jpg', '.jpeg', '.url']
         elif category == 'audio':
             return ext in ['.mp3', '.wav', '.ogg', '.flac']
         return False
@@ -171,6 +335,9 @@ class ResourceListWidget(QWidget):
         
         type_str = "UNKNOWN"
         icon_text = "📄"
+        
+        # 实际存储的路径（对于 .url 文件，这里存储目标网址）
+        stored_path = path
         
         if category == 'visual':
             if ext in ['.mp4', '.webm']:
@@ -185,13 +352,38 @@ class ResourceListWidget(QWidget):
             elif ext in ['.png', '.jpg', '.jpeg']:
                 type_str = "image"
                 icon_text = "🖼️"
+            elif ext == '.url':
+                type_str = "web"
+                icon_text = "🌐"
+                # 解析 URL
+                found = False
+                try:
+                    config = configparser.ConfigParser()
+                    config.read(path)
+                    if 'InternetShortcut' in config and 'URL' in config['InternetShortcut']:
+                        stored_path = config['InternetShortcut']['URL']
+                        found = True
+                except Exception:
+                    pass
+                
+                if not found:
+                    try:
+                        # 尝试手动解析
+                        with open(path, 'r') as f:
+                            for line in f:
+                                if line.strip().upper().startswith('URL='):
+                                    stored_path = line.strip().split('=', 1)[1]
+                                    break
+                    except Exception as e:
+                        print(f"Error parsing .url file {path}: {e}")
+                
         elif category == 'audio':
             type_str = "audio"
             icon_text = "🎵"
             
         item = QTreeWidgetItem(parent_item)
         item.setText(0, f"{icon_text}  {name}")
-        item.setData(0, Qt.ItemDataRole.UserRole, path)
+        item.setData(0, Qt.ItemDataRole.UserRole, stored_path)
         item.setData(0, Qt.ItemDataRole.UserRole + 1, type_str)
         return item
         
@@ -242,6 +434,11 @@ class PreviewMonitor(QFrame):
         self.video_widget = QVideoWidget()
         self.video_widget.setStyleSheet("background-color: black;")
         self.stack.addWidget(self.video_widget)
+
+        # Index 2: 网页
+        self.web_view = QWebEngineView()
+        self.web_view.page().setBackgroundColor(QColor("black"))
+        self.stack.addWidget(self.web_view)
         
         # 播放器
         self.media_player = QMediaPlayer()
@@ -328,6 +525,11 @@ class PreviewMonitor(QFrame):
                      self.content_area.setText(f"📊 PPT READY\n{os.path.basename(path)}")
                      self.content_area.setStyleSheet("color: white; font-size: 14px;")
                      self.content_area.setPixmap(QPixmap())
+
+            elif res_type == 'web':
+                self.stack.setCurrentIndex(2)
+                if self.web_view.url() != QUrl(path):
+                    self.web_view.setUrl(QUrl(path))
                  
         except Exception as e:
             print(f"Preview Error: {e}")

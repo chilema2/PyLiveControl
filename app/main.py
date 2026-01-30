@@ -64,6 +64,8 @@ class ControlWindow(QMainWindow):
             # 启动 PPT
             ppt_controller.open_presentation(path)
             ppt_controller.play_on_screen()
+        elif res_type == 'web':
+            self.display_window.show_web(path)
         
     def detect_screens(self):
         screens = QApplication.screens()
