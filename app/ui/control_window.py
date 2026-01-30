@@ -676,6 +676,8 @@ class ControlPanel(QWidget):
         video_vol_layout.addWidget(self.slider_video_vol)
         v_layout.addLayout(video_vol_layout)
         
+        self.video_controls.hide() # 默认隐藏
+        
         # PDF 控制组
         self.pdf_controls = QWidget()
         p_layout = QVBoxLayout(self.pdf_controls)
@@ -703,17 +705,20 @@ class ControlPanel(QWidget):
         from PyQt6.QtWidgets import QSpinBox
         self.spin_page = QSpinBox()
         self.spin_page.setMinimumHeight(35)
+        self.spin_page.setFixedWidth(80) # 固定宽度，避免过宽
         self.spin_page.setMinimum(1)
         self.spin_page.setMaximum(9999)
         self.spin_page.setStyleSheet("font-size: 14px;")
         
         self.btn_goto = QPushButton("跳转")
         self.btn_goto.setMinimumHeight(35)
+        self.btn_goto.setFixedWidth(80) # 增加宽度方便点击
         self.btn_goto.clicked.connect(self.on_pdf_goto)
         
         row2.addWidget(QLabel("页码:"))
         row2.addWidget(self.spin_page)
         row2.addWidget(self.btn_goto)
+        row2.addStretch() # 向左对齐
         
         p_layout.addLayout(row1)
         p_layout.addLayout(row2)
