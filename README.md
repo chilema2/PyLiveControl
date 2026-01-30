@@ -1,5 +1,7 @@
 # Large Screen Control System (现场大屏播控系统)
 
+![系统截图](assets/screenshot.png)
+
 ## 1. 项目简介 (Introduction)
 本项目是一个基于 Python + PyQt6 开发的双屏现场播控系统。采用“控制端(Control Panel) + 展示端(Display Window)”的双屏异显架构，专为活动现场、会议大屏等场景设计。
 
