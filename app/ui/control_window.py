@@ -3,7 +3,7 @@ from PyQt6.QtWidgets import (
     QPushButton, QLabel, QSplitter, QFrame, QFileDialog, QGroupBox,
     QTreeWidget, QTreeWidgetItem, QStackedWidget, QSlider, QSpinBox,
     QSizePolicy, QInputDialog, QMessageBox, QDialog, QFormLayout, 
-    QLineEdit, QDialogButtonBox, QToolTip
+    QLineEdit, QDialogButtonBox, QToolTip, QHeaderView
 )
 from PyQt6.QtCore import Qt, pyqtSignal, QSize, QUrl, QPoint
 from PyQt6.QtGui import QIcon, QColor, QPixmap, QImage
@@ -173,6 +173,10 @@ class ResourceListWidget(QWidget):
         
         self.tree_visual = QTreeWidget()
         self.tree_visual.setHeaderHidden(True)
+        # 支持水平滚动
+        self.tree_visual.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+        self.tree_visual.header().setSectionResizeMode(0, QHeaderView.ResizeMode.ResizeToContents)
+        self.tree_visual.header().setStretchLastSection(False)
         self.tree_visual.setStyleSheet("border: none;")
         self.tree_visual.itemClicked.connect(self.on_item_clicked)
         visual_layout.addWidget(self.tree_visual)
@@ -204,6 +208,10 @@ class ResourceListWidget(QWidget):
         
         self.tree_audio = QTreeWidget()
         self.tree_audio.setHeaderHidden(True)
+        # 支持水平滚动
+        self.tree_audio.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+        self.tree_audio.header().setSectionResizeMode(0, QHeaderView.ResizeMode.ResizeToContents)
+        self.tree_audio.header().setStretchLastSection(False)
         self.tree_audio.setStyleSheet("border: none;")
         self.tree_audio.itemClicked.connect(self.on_item_clicked)
         audio_layout.addWidget(self.tree_audio)
