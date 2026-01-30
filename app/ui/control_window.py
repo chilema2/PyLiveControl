@@ -462,6 +462,7 @@ class PreviewMonitor(QFrame):
         # Index 2: 网页
         self.web_view = QWebEngineView()
         self.web_view.page().setBackgroundColor(QColor("black"))
+        self.web_view.setUrl(QUrl("about:blank")) # 初始化为 blank，避免首次点击时加载导致闪烁
         self.stack.addWidget(self.web_view)
         
         # 播放器
@@ -482,7 +483,8 @@ class PreviewMonitor(QFrame):
             self.stack.setCurrentIndex(0)
             self.content_area.setText("NO SIGNAL")
             self.content_area.setPixmap(QPixmap()) # 清除图片
-            self.web_view.setUrl(QUrl("about:blank")) # 清除网页内容
+            if self.web_view.url().toString() != "about:blank":
+                self.web_view.setUrl(QUrl("about:blank")) # 清除网页内容
             return
             
         # 尝试显示预览
@@ -490,7 +492,8 @@ class PreviewMonitor(QFrame):
             import fitz
             
             if res_type == 'video':
-                self.web_view.setUrl(QUrl("about:blank")) # 切换到其他类型时清除网页
+                if self.web_view.url().toString() != "about:blank":
+                    self.web_view.setUrl(QUrl("about:blank")) # 切换到其他类型时清除网页
                 self.stack.setCurrentIndex(1)
                 self.media_player.setSource(QUrl.fromLocalFile(path))
                 
@@ -506,7 +509,8 @@ class PreviewMonitor(QFrame):
                     self.media_player.setPosition(0)
                 
             elif res_type == 'pdf':
-                self.web_view.setUrl(QUrl("about:blank"))
+                if self.web_view.url().toString() != "about:blank":
+                    self.web_view.setUrl(QUrl("about:blank"))
                 self.stack.setCurrentIndex(0)
                 doc = fitz.open(path)
                 # 边界检查
@@ -525,7 +529,8 @@ class PreviewMonitor(QFrame):
                 doc.close()
             
             elif res_type == 'image':
-                self.web_view.setUrl(QUrl("about:blank"))
+                if self.web_view.url().toString() != "about:blank":
+                    self.web_view.setUrl(QUrl("about:blank"))
                 self.stack.setCurrentIndex(0)
                 pixmap = QPixmap(path)
                 self.content_area.setPixmap(pixmap.scaled(
@@ -536,7 +541,8 @@ class PreviewMonitor(QFrame):
                 self.content_area.setText("")
 
             elif res_type == 'ppt':
-                 self.web_view.setUrl(QUrl("about:blank"))
+                 if self.web_view.url().toString() != "about:blank":
+                     self.web_view.setUrl(QUrl("about:blank"))
                  self.stack.setCurrentIndex(0)
                  self.content_area.setText("Loading Preview...")
                  
