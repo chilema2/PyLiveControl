@@ -3,6 +3,32 @@ import os
 import time
 import tempfile
 
+def _get_ppt_app():
+    """获取 PPT 应用程序实例，优先尝试 WPS"""
+    app = None
+    app_name = "Unknown"
+    
+    # 1. 优先尝试 WPS (Kwpp.Application)
+    try:
+        try:
+            app = win32com.client.GetActiveObject("Kwpp.Application")
+        except:
+            app = win32com.client.Dispatch("Kwpp.Application")
+        app_name = "WPS"
+    except Exception as e_wps:
+        # 2. 如果 WPS 失败，尝试 PowerPoint (PowerPoint.Application)
+        try:
+            try:
+                app = win32com.client.GetActiveObject("PowerPoint.Application")
+            except:
+                app = win32com.client.Dispatch("PowerPoint.Application")
+            app_name = "PowerPoint"
+        except Exception as e_ppt:
+            print(f"Failed to load PPT application. WPS Error: {e_wps}, PPT Error: {e_ppt}")
+            return None, None
+            
+    return app, app_name
+
 def get_ppt_thumbnail(ppt_path):
     """
     将PPT的第一页导出为图片
@@ -14,24 +40,27 @@ def get_ppt_thumbnail(ppt_path):
         
     try:
         # 1. 获取 PPT 应用实例
-        try:
-            app = win32com.client.GetActiveObject("PowerPoint.Application")
-        except:
-            app = win32com.client.Dispatch("PowerPoint.Application")
-            # app.Visible = True # 有些版本可能需要可见才能导出，但先尝试隐藏
+        app, app_name = _get_ppt_app()
+        if not app:
+            return None
             
         # 2. 检查是否已经打开
         pres = None
         is_already_open = False
         
-        for p in app.Presentations:
-            if p.FullName.lower() == ppt_path.lower():
-                pres = p
-                is_already_open = True
-                break
+        try:
+            for p in app.Presentations:
+                if p.FullName.lower() == ppt_path.lower():
+                    pres = p
+                    is_already_open = True
+                    break
+        except:
+            # WPS 某些版本或未启动完全时访问 Presentations 可能抛错
+            pass
         
         # 3. 如果没打开，则打开
         if not pres:
+            # WPS 的 Open 参数可能略有不同，但通常兼容
             pres = app.Presentations.Open(ppt_path, ReadOnly=True, Untitled=False, WithWindow=False)
             
         # 4. 导出第一页
@@ -63,13 +92,17 @@ class PptController:
         self.presentation = None
         
     def ensure_app(self):
-        if not self.ppt_app:
+        # 检查现有 app 连接是否仍然有效
+        if self.ppt_app:
             try:
-                # 尝试连接已运行的 PPT
-                self.ppt_app = win32com.client.GetActiveObject("PowerPoint.Application")
+                # 尝试访问一个属性来检测 COM 对象是否存活
+                _ = self.ppt_app.Visible
             except:
-                # 启动新的 PPT
-                self.ppt_app = win32com.client.Dispatch("PowerPoint.Application")
+                self.ppt_app = None
+                
+        if not self.ppt_app:
+            self.ppt_app, _ = _get_ppt_app()
+            if self.ppt_app:
                 self.ppt_app.Visible = True
                 
     def open_presentation(self, path):
