@@ -1,7 +1,8 @@
 from PyQt6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QListWidget, QListWidgetItem, 
     QPushButton, QLabel, QSplitter, QFrame, QFileDialog, QGroupBox,
-    QTreeWidget, QTreeWidgetItem, QStackedWidget, QSlider, QSpinBox
+    QTreeWidget, QTreeWidgetItem, QStackedWidget, QSlider, QSpinBox,
+    QSizePolicy
 )
 from PyQt6.QtCore import Qt, pyqtSignal, QSize, QUrl
 from PyQt6.QtGui import QIcon, QColor, QPixmap, QImage
@@ -180,7 +181,8 @@ class PreviewMonitor(QFrame):
         self.content_area = QLabel("NO SIGNAL")
         self.content_area.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.content_area.setStyleSheet("color: gray; border: none;")
-        self.content_area.setScaledContents(False) 
+        self.content_area.setScaledContents(False)
+        self.content_area.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Ignored)
         self.stack.addWidget(self.content_area)
         
         # Index 1: 视频内容
