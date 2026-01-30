@@ -472,6 +472,10 @@ class PreviewMonitor(QFrame):
         self.media_player.setAudioOutput(self.audio_output)
         self.audio_output.setVolume(0) # 监视器默认静音
         
+        # 缓存 PDF 文档对象，避免频繁打开关闭
+        self.current_pdf_doc = None
+        self.current_pdf_path = None
+        
         layout.addWidget(self.label_tag, 0, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
         layout.addWidget(self.stack, 1)
         
@@ -512,7 +516,16 @@ class PreviewMonitor(QFrame):
                 if self.web_view.url().toString() != "about:blank":
                     self.web_view.setUrl(QUrl("about:blank"))
                 self.stack.setCurrentIndex(0)
-                doc = fitz.open(path)
+                
+                # 使用缓存的文档对象
+                if self.current_pdf_path != path or self.current_pdf_doc is None:
+                    if self.current_pdf_doc:
+                        self.current_pdf_doc.close()
+                    self.current_pdf_doc = fitz.open(path)
+                    self.current_pdf_path = path
+                
+                doc = self.current_pdf_doc
+                
                 # 边界检查
                 if page_index < 0: page_index = 0
                 if page_index >= len(doc): page_index = len(doc) - 1
@@ -526,7 +539,7 @@ class PreviewMonitor(QFrame):
                     Qt.AspectRatioMode.KeepAspectRatio, 
                     Qt.TransformationMode.SmoothTransformation
                 ))
-                doc.close()
+                # doc.close() # 不要关闭，保持缓存
             
             elif res_type == 'image':
                 if self.web_view.url().toString() != "about:blank":

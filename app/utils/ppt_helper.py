@@ -39,6 +39,17 @@ def get_ppt_thumbnail(ppt_path):
         return None
         
     try:
+        # 检查缓存是否有效
+        temp_dir = tempfile.gettempdir()
+        base_name = os.path.basename(ppt_path) + "_thumb.jpg"
+        img_path = os.path.join(temp_dir, base_name)
+        
+        if os.path.exists(img_path):
+            ppt_mtime = os.path.getmtime(ppt_path)
+            thumb_mtime = os.path.getmtime(img_path)
+            if thumb_mtime > ppt_mtime:
+                return img_path
+        
         # 1. 获取 PPT 应用实例
         app, app_name = _get_ppt_app()
         if not app:
@@ -64,14 +75,8 @@ def get_ppt_thumbnail(ppt_path):
             pres = app.Presentations.Open(ppt_path, ReadOnly=True, Untitled=False, WithWindow=False)
             
         # 4. 导出第一页
-        img_path = None
+        # img_path 已经在上面定义了
         if pres.Slides.Count > 0:
-            # 使用临时文件
-            temp_dir = tempfile.gettempdir()
-            # 使用 hash 或文件名确保唯一性，避免冲突
-            base_name = os.path.basename(ppt_path) + "_thumb.jpg"
-            img_path = os.path.join(temp_dir, base_name)
-            
             # Export(FileName, FilterName, ScaleWidth, ScaleHeight)
             # 导出高清一点的图，假设 1920x1080
             pres.Slides[1].Export(img_path, "JPG", 1920, 1080)
