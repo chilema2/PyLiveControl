@@ -3,9 +3,9 @@ from PyQt6.QtWidgets import (
     QPushButton, QLabel, QSplitter, QFrame, QFileDialog, QGroupBox,
     QTreeWidget, QTreeWidgetItem, QStackedWidget, QSlider, QSpinBox,
     QSizePolicy, QInputDialog, QMessageBox, QDialog, QFormLayout, 
-    QLineEdit, QDialogButtonBox
+    QLineEdit, QDialogButtonBox, QToolTip
 )
-from PyQt6.QtCore import Qt, pyqtSignal, QSize, QUrl
+from PyQt6.QtCore import Qt, pyqtSignal, QSize, QUrl, QPoint
 from PyQt6.QtGui import QIcon, QColor, QPixmap, QImage
 from PyQt6.QtMultimedia import QMediaPlayer, QAudioOutput
 from PyQt6.QtMultimediaWidgets import QVideoWidget
@@ -404,7 +404,31 @@ class ResourceListWidget(QWidget):
         
         self.sig_resource_selected.emit(path, res_type)
 
+class HoverSlider(QSlider):
+    def __init__(self, orientation=Qt.Orientation.Horizontal, parent=None):
+        super().__init__(orientation, parent)
+        self.setMouseTracking(True)  # 开启鼠标追踪
+        
+    def mouseMoveEvent(self, event):
+        # 计算鼠标位置对应的数值
+        val = self.minimum() + (self.maximum() - self.minimum()) * event.pos().x() / self.width()
+        val = int(val)
+        
+        # 格式化时间
+        minutes = val // 60000
+        seconds = (val % 60000) // 1000
+        time_str = f"{minutes:02}:{seconds:02}"
+        
+        # 显示 Tooltip
+        QToolTip.showText(self.mapToGlobal(QPoint(event.pos().x(), -30)), time_str, self)
+        
+        super().mouseMoveEvent(event)
+
 class PreviewMonitor(QFrame):
+    # 定义信号: loading_start, loading_finish
+    sig_loading_start = pyqtSignal()
+    sig_loading_finish = pyqtSignal()
+
     def __init__(self, title, color):
         super().__init__()
         self.setFrameShape(QFrame.Shape.Box)
@@ -779,7 +803,7 @@ class ControlPanel(QWidget):
         # 进度条
         progress_layout = QHBoxLayout()
         progress_layout.addWidget(QLabel("进度:"))
-        self.slider_audio_progress = QSlider(Qt.Orientation.Horizontal)
+        self.slider_audio_progress = HoverSlider(Qt.Orientation.Horizontal) # 使用 HoverSlider
         self.slider_audio_progress.setRange(0, 0)
         self.slider_audio_progress.valueChanged.connect(self.on_audio_slider_value_changed)
         progress_layout.addWidget(self.slider_audio_progress)
