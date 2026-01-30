@@ -606,9 +606,9 @@ class ControlPanel(QWidget):
         # PVW
         self.pvw = PreviewMonitor("PVW (预监)", "green")
         
-        # 连接 PVW 视频信号
-        self.pvw.media_player.positionChanged.connect(self.on_video_position_changed)
-        self.pvw.media_player.durationChanged.connect(self.on_video_duration_changed)
+        # 连接 PVW 视频信号 (改为连接 PGM)
+        # self.pvw.media_player.positionChanged.connect(self.on_video_position_changed)
+        # self.pvw.media_player.durationChanged.connect(self.on_video_duration_changed)
         
         center_layout.addWidget(self.pvw, 4)
         
@@ -635,6 +635,11 @@ class ControlPanel(QWidget):
         
         # PGM
         self.pgm = PreviewMonitor("PGM (直播)", "red")
+        
+        # 连接 PGM 视频信号 (用于更新进度条)
+        self.pgm.media_player.positionChanged.connect(self.on_video_position_changed)
+        self.pgm.media_player.durationChanged.connect(self.on_video_duration_changed)
+        
         center_layout.addWidget(self.pgm, 4)
         
         layout.addLayout(center_layout, 2)
@@ -673,7 +678,7 @@ class ControlPanel(QWidget):
         # 视频进度条
         video_progress_layout = QHBoxLayout()
         video_progress_layout.addWidget(QLabel("进度:"))
-        self.slider_video_progress = QSlider(Qt.Orientation.Horizontal)
+        self.slider_video_progress = HoverSlider(Qt.Orientation.Horizontal) # 使用 HoverSlider
         self.slider_video_progress.setRange(0, 0)
         self.slider_video_progress.valueChanged.connect(self.on_video_slider_value_changed)
         video_progress_layout.addWidget(self.slider_video_progress)
@@ -1012,7 +1017,7 @@ class ControlPanel(QWidget):
         self.lbl_video_time.setText(f"{self.format_time(current)} / {self.format_time(total)}")
 
     def on_video_position_changed(self, position):
-        # 只在视频模式下更新
+        # 只在视频模式下更新 (检查 PGM 是否在播放视频可能更准确，但这里沿用全局状态)
         if app_state.current_preview_type != 'video':
             return
             
@@ -1020,11 +1025,11 @@ class ControlPanel(QWidget):
             self.slider_video_progress.blockSignals(True)
             self.slider_video_progress.setValue(position)
             self.slider_video_progress.blockSignals(False)
-        self.update_video_time_label(position, self.pvw.media_player.duration())
+        self.update_video_time_label(position, self.pgm.media_player.duration())
 
     def on_video_duration_changed(self, duration):
         self.slider_video_progress.setRange(0, duration)
-        self.update_video_time_label(self.pvw.media_player.position(), duration)
+        self.update_video_time_label(self.pgm.media_player.position(), duration)
         
     def on_video_slider_value_changed(self, value):
         # 用户拖动进度条，跳转视频
