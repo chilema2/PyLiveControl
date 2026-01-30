@@ -12,6 +12,7 @@ from PyQt6.QtMultimediaWidgets import QVideoWidget
 from PyQt6.QtWebEngineWidgets import QWebEngineView
 from core.app_state import app_state
 from utils.ppt_helper import get_ppt_thumbnail
+import fitz
 import os
 import configparser
 
@@ -332,9 +333,9 @@ class ResourceListWidget(QWidget):
     def is_valid_file(self, path, category):
         ext = os.path.splitext(path)[1].lower()
         if category == 'visual':
-            return ext in ['.mp4', '.webm', '.pdf', '.ppt', '.pptx', '.png', '.jpg', '.jpeg', '.url']
+            return ext in ['.mp4', '.webm', '.avi', '.mov', '.mkv', '.flv', '.wmv', '.m4v', '.mpg', '.mpeg', '.pdf', '.ppt', '.pptx', '.pptm', '.pot', '.potx', '.pps', '.ppsx', '.png', '.jpg', '.jpeg', '.url']
         elif category == 'audio':
-            return ext in ['.mp3', '.wav', '.ogg', '.flac']
+            return ext in ['.mp3', '.wav', '.ogg', '.flac', '.m4a', '.wma', '.aac']
         return False
 
     def add_file_item(self, path, parent_item, category):
@@ -348,13 +349,13 @@ class ResourceListWidget(QWidget):
         stored_path = path
         
         if category == 'visual':
-            if ext in ['.mp4', '.webm']:
+            if ext in ['.mp4', '.webm', '.avi', '.mov', '.mkv', '.flv', '.wmv', '.m4v', '.mpg', '.mpeg']:
                 type_str = "video"
                 icon_text = "🎥"
             elif ext == '.pdf':
                 type_str = "pdf"
                 icon_text = "📑"
-            elif ext in ['.ppt', '.pptx']:
+            elif ext in ['.ppt', '.pptx', '.pptm', '.pot', '.potx', '.pps', '.ppsx']:
                 type_str = "ppt"
                 icon_text = "📊"
             elif ext in ['.png', '.jpg', '.jpeg']:
@@ -501,8 +502,6 @@ class PreviewMonitor(QFrame):
             
         # 尝试显示预览
         try:
-            import fitz
-            
             if res_type == 'video':
                 if self.web_view.url().toString() != "about:blank":
                     self.web_view.setUrl(QUrl("about:blank")) # 切换到其他类型时清除网页

@@ -151,7 +151,7 @@ class DisplayWindow(QMainWindow):
             pixmap = QPixmap(path)
             self.image_label.setPixmap(pixmap.scaled(
                 self.size(),
-                Qt.AspectRatioMode.KeepAspectRatio,
+                Qt.AspectRatioMode.IgnoreAspectRatio,
                 Qt.TransformationMode.SmoothTransformation
             ))
             # 清除 PDF 状态，防止混淆
