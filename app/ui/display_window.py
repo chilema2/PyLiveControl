@@ -82,6 +82,7 @@ class DisplayWindow(QMainWindow):
         self.label_default.hide()
         self.image_label.hide()
         self.web_view.hide()
+        self.web_view.setUrl(QUrl("about:blank")) # 确保切换到视频时清除网页
         self.video_widget.show()
         
         self.player.setSource(QUrl.fromLocalFile(path))
@@ -114,6 +115,7 @@ class DisplayWindow(QMainWindow):
         self.label_default.hide()
         self.video_widget.hide()
         self.web_view.hide()
+        self.web_view.setUrl(QUrl("about:blank")) # 确保切换到图片/PDF时清除网页
         self.player.stop()
         self.image_label.show()
         
@@ -132,6 +134,7 @@ class DisplayWindow(QMainWindow):
         self.label_default.hide()
         self.video_widget.hide()
         self.web_view.hide()
+        self.web_view.setUrl(QUrl("about:blank")) # 确保切换到图片/PDF时清除网页
         self.player.stop()
         self.image_label.show()
         
@@ -237,5 +240,6 @@ class DisplayWindow(QMainWindow):
         self.video_widget.hide()
         self.image_label.hide()
         self.web_view.hide()
+        self.web_view.setUrl(QUrl("about:blank")) # 清除网页内容
         self.label_default.show()
         self.current_pdf_doc = None
